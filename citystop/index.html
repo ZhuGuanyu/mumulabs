@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CityStop — Your friend shared a live bus trip</title>
+  <meta name="description" content="Your friend is sharing their live bus trip with you. Tap to track the bus, stops, and arrival ETA in CityStop." />
+  <meta property="og:title" content="Your friend shared a live bus trip · CityStop" />
+  <meta property="og:description" content="Tap to track this live bus location, next stop, and arrival ETA in CityStop. Live transit vehicle only — no personal GPS shared." />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08101d;
+      --card: #122036;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0ea5e9;
+      --green: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #13284a 0%, var(--bg) 62%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 18px;
+    }
+    .wx-tip {
+      display: none;
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      left: 12px;
+      max-width: 420px;
+      margin: 0 auto;
+      background: rgba(14, 165, 233, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      backdrop-filter: blur(12px);
+    }
+    .card {
+      width: 100%;
+      max-width: 390px;
+      background: linear-gradient(160deg, #162844 0%, #0d182b 100%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .route-badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 900;
+      font-size: 24px;
+      padding: 6px 14px;
+      border-radius: 12px;
+      letter-spacing: -0.5px;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(74, 222, 128, 0.3);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+    .btn-primary {
+      display: block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 15px 18px;
+      border-radius: 15px;
+      box-shadow: 0 10px 24px rgba(34, 197, 94, 0.32);
+      margin-bottom: 12px;
+    }
+    .btn-secondary {
+      display: block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div id="wxTip" class="wx-tip">
+    ↗️ 微信内无法直接唤起 App：请点击右上角 <strong>···</strong>，选择 <strong>「在默认浏览器 / Safari 中打开」</strong> 即可实时查看车辆位置。
+  </div>
+
+  <div class="card">
+    <div class="brand">
+      <div class="brand-left">
+        <div id="routeBadge" class="route-badge">Bus</div>
+      </div>
+      <div class="live-pill"><span class="dot"></span>LIVE TRACKING</div>
+    </div>
+
+    <h1 id="titleText">Your friend shared a live bus trip</h1>
+    <p id="subText" class="sub">
+      Tap below to open CityStop and track this bus live on the map, along with boarding &amp; drop-off stops and real-time arrival ETA.
+    </p>
+
+    <a id="openBtn" class="btn-primary" href="citystop://">Open in CityStop</a>
+    <a id="downloadBtn" class="btn-secondary" href="https://apps.apple.com" target="_blank" rel="noopener">
+      Get CityStop on iOS (Coming Soon)
+    </a>
+
+    <div id="privacyNote" class="footer">🔒 Live transit vehicle only · No personal phone GPS shared</div>
+  </div>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const r = params.get("r") || params.get("route") || "";
+      const n = params.get("n") || params.get("short") || "";
+      const t = params.get("t") || params.get("trip") || "";
+      const f = params.get("f") || params.get("from") || "";
+      const s = params.get("s") || params.get("toId") || "";
+      const isZh = (navigator.language || "").toLowerCase().startsWith("zh");
+
+      const routeLabel = n || (r.includes("_") ? r.split("_").pop() : r) || "Bus";
+      document.getElementById("routeBadge").textContent = routeLabel;
+
+      const q = new URLSearchParams();
+      if (r) q.set("r", r);
+      if (n) q.set("n", n);
+      if (t) q.set("t", t);
+      if (f) q.set("f", f);
+      if (s) q.set("s", s);
+
+      const deepLink = r && t ? ("citystop://t?" + q.toString()) : "citystop://";
+      const openBtn = document.getElementById("openBtn");
+      openBtn.href = deepLink;
+
+      if (isZh) {
+        document.getElementById("titleText").textContent = "你的朋友分享了实时公交行程";
+        document.getElementById("subText").textContent =
+          `正在乘坐 ${routeLabel} 路 —— 点击下方在 CityStop 中实时查看车辆位置、上车/下车站点与预计到达时间。`;
+        openBtn.textContent = "打开 CityStop 实时追踪";
+        document.getElementById("downloadBtn").textContent = "下载 CityStop iOS（即将上线）";
+        document.getElementById("privacyNote").textContent = "🔒 仅追踪公交车实时位置 · 不包含任何个人手机定位";
+      } else {
+        document.getElementById("titleText").textContent = "Your friend shared a live bus trip";
+        document.getElementById("subText").textContent =
+          `Riding Route ${routeLabel} — tap below to track the live bus location, boarding & drop-off stops, and arrival ETA in CityStop.`;
+      }
+
+      const ua = navigator.userAgent || "";
+      const isWeChat = /MicroMessenger/i.test(ua);
+      if (isWeChat) {
+        document.getElementById("wxTip").style.display = "block";
+      } else if (r && t) {
+        // Attempt automatic handoff into CityStop when opened in Safari
+        setTimeout(function () {
+          window.location.href = deepLink;
+        }, 250);
+      }
+    })();
+  </script>
+</body>
+</html>
