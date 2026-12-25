@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mumu Labs — Independent iOS Software Studio</title>
+  <meta name="description" content="Mumu Labs (MUMU, LLC) is an independent software studio based in Washington building thoughtful, privacy-first iOS apps including CityStop." />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070e1a;
+      --surface: #101d33;
+      --surface-2: #162744;
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #2bb656;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #13284a 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 960px; margin: 0 auto; padding: 0 22px; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.3px;
+    }
+    .logo-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2bb656, #0ea5e9);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 17px;
+      color: #fff;
+    }
+    nav { display: flex; gap: 20px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    nav a:hover { color: var(--text); }
+    .hero {
+      padding: 72px 0 56px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #4ade80;
+      background: rgba(43, 182, 86, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.28);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 52px);
+      font-weight: 900;
+      letter-spacing: -1px;
+      line-height: 1.12;
+      margin-bottom: 18px;
+    }
+    .hero p {
+      max-width: 600px;
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: 17px;
+    }
+    .product-card {
+      background: linear-gradient(160deg, var(--surface-2) 0%, var(--surface) 100%);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 32px;
+      margin: 12px 0 56px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .product-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .app-id { display: flex; align-items: center; gap: 16px; }
+    .app-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #2bb656, #16803c);
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      box-shadow: 0 10px 24px rgba(43, 182, 86, 0.35);
+    }
+    .app-name { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; }
+    .app-tag { color: var(--muted); font-size: 14px; font-weight: 500; }
+    .badge-free {
+      font-size: 12px;
+      font-weight: 800;
+      color: #4ade80;
+      background: rgba(43, 182, 86, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.25);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 26px;
+    }
+    .feat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .feat h3 { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
+    .feat p { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 42px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .footer-links { display: flex; gap: 18px; }
+    .footer-links a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="logo" href="./">
+        <div class="logo-mark">M</div>
+        <span>Mumu Labs</span>
+      </a>
+      <nav>
+        <a href="#citystop">CityStop</a>
+        <a href="citystop/privacy/">Privacy</a>
+        <a href="citystop/support/">Support</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">Independent iOS Studio · Washington, USA</div>
+      <h1>Thoughtful apps for everyday life.</h1>
+      <p>
+        Mumu Labs (MUMU, LLC) builds fast, privacy-first mobile tools with zero ads,
+        zero dark patterns, and clean native Apple design.
+      </p>
+    </section>
+
+    <section id="citystop" class="product-card">
+      <div class="product-top">
+        <div class="app-id">
+          <div class="app-icon">🚌</div>
+          <div>
+            <div class="app-name">CityStop</div>
+            <div class="app-tag">Live Bus &amp; Light Rail Tracker for Seattle &amp; Puget Sound</div>
+          </div>
+        </div>
+        <div class="badge-free">100% Free · 0 Ads · 0 Subscriptions</div>
+      </div>
+
+      <div class="features">
+        <div class="feat">
+          <h3>Live GPS &amp; Dynamic Island</h3>
+          <p>Real-time bus and Link light rail arrivals with Lock Screen &amp; Dynamic Island countdowns.</p>
+        </div>
+        <div class="feat">
+          <h3>Smart Get-Off Alarms</h3>
+          <p>On-board GPS fusion tracks stop-by-stop progress and alerts you before your destination stop.</p>
+        </div>
+        <div class="feat">
+          <h3>Privacy-First Trip Sharing</h3>
+          <p>Share your live bus and stop progress with friends without ever sharing your phone's personal GPS.</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="mailto:support@mumulabs.app?subject=CityStop%20TestFlight%20Access">Request TestFlight Beta</a>
+        <a class="btn btn-secondary" href="citystop/support/">Support &amp; FAQ</a>
+        <a class="btn btn-secondary" href="citystop/privacy/">Privacy Policy</a>
+      </div>
+    </section>
+
+    <footer>
+      <div>© 2026 MUMU, LLC (Mumu Labs) · Snohomish, Washington</div>
+      <div class="footer-links">
+        <a href="citystop/privacy/">Privacy Policy</a>
+        <a href="citystop/support/">Support</a>
+        <a href="mailto:support@mumulabs.app">support@mumulabs.app</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
