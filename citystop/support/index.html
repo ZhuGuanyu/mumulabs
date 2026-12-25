@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support — CityStop by Mumu Labs</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070e1a;
+      --surface: #101d33;
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 36px 20px 64px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .back { display: inline-block; color: #38bdf8; text-decoration: none; font-size: 14px; font-weight: 600; margin-bottom: 24px; }
+    h1 { font-size: 32px; font-weight: 900; margin-bottom: 10px; letter-spacing: -0.6px; }
+    .sub { color: var(--muted); font-size: 15px; margin-bottom: 26px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    h2 { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+    p { color: #cbd5e1; font-size: 14.5px; }
+    .btn {
+      display: inline-block;
+      margin-top: 14px;
+      background: #2bb656;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 11px 18px;
+      border-radius: 12px;
+    }
+    footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="../../">← Back to Mumu Labs</a>
+    <h1>CityStop Support</h1>
+    <p class="sub">Need help, want to report a route issue, or want to request a new city?</p>
+
+    <div class="card">
+      <h2>Contact Mumu Labs</h2>
+      <p>
+        We read every message personally. Email us with your route number, stop name, or city request and we'll get back to you promptly.
+      </p>
+      <a class="btn" href="mailto:support@mumulabs.app?subject=CityStop%20Support">Email support@mumulabs.app</a>
+    </div>
+
+    <div class="card">
+      <h2>Which regions are currently supported?</h2>
+      <p>
+        CityStop currently supports live bus, Link light rail, streetcar, and ferry data across Seattle &amp; Puget Sound
+        (King County Metro, Sound Transit, Community Transit, Pierce Transit, Kitsap Transit, and Washington State Ferries).
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Does Live Trip Sharing share my personal GPS location?</h2>
+      <p>
+        No. Live Trip Sharing only shares the public bus trip and boarding/drop-off stop IDs so friends can track the bus in CityStop.
+      </p>
+    </div>
+
+    <footer>© 2026 MUMU, LLC (Mumu Labs) · Snohomish, Washington</footer>
+  </div>
+</body>
+</html>
