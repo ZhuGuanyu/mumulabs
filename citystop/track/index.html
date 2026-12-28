@@ -622,7 +622,7 @@
       const btParam = params.get("bt") ? Number(params.get("bt")) : null;
 
       const isZh = (navigator.language || "").toLowerCase().startsWith("zh");
-      const L = (en, zh) => (isZh ? zh : en);
+      const tr = (en, zh) => (isZh ? zh : en);
 
       const isDemo = !(r && t);
       if (isDemo && params.get("demo") !== "1") {
@@ -648,18 +648,18 @@
       const deepLink = r && t ? ("citystop://t?" + q.toString()) : "citystop://";
 
       document.getElementById("openAppTop").href = deepLink;
-      document.getElementById("openAppTop").textContent = L("↗ Open in App", "↗ 在 App 中打开");
+      document.getElementById("openAppTop").textContent = tr("↗ Open in App", "↗ 在 App 中打开");
       document.getElementById("ctaBtn").href = deepLink;
-      document.getElementById("ctaBtn").textContent = L("Open App", "打开 App");
-      document.getElementById("ctaTitle").textContent = L(
+      document.getElementById("ctaBtn").textContent = tr("Open App", "打开 App");
+      document.getElementById("ctaTitle").textContent = tr(
         "Track on Lock Screen with CityStop",
         "用 CityStop 灵动岛实时看车"
       );
-      document.getElementById("ctaSub").textContent = L(
+      document.getElementById("ctaSub").textContent = tr(
         "Live Island · Get-off alerts · 100% Free, No Ads",
         "锁屏倒计时 · 到站提醒 · 全城线路免费无广告"
       );
-      document.getElementById("privacyNote").textContent = L(
+      document.getElementById("privacyNote").textContent = tr(
         "🔒 Live transit vehicle only · No personal phone GPS shared",
         "🔒 仅追踪公交车实时位置 · 不包含任何个人手机定位"
       );
@@ -690,7 +690,7 @@
       function fmtMins(date, now) {
         if (!date) return "--";
         const m = Math.max(0, Math.floor((date.getTime() - now.getTime()) / 60000));
-        return m === 0 ? L("Now", "即将") : (isZh ? `${m} 分钟` : `${m} min`);
+        return m === 0 ? tr("Now", "即将") : (isZh ? `${m} 分钟` : `${m} min`);
       }
 
       function isHardExpired(now) {
@@ -702,14 +702,14 @@
       function renderEnded(boardingName, boardingTime, dropoffName, dropoffTime, stopsList) {
         const pill = document.getElementById("livePill");
         pill.className = "live-pill ended";
-        document.getElementById("livePillText").textContent = L("TRIP ENDED", "行程已结束");
+        document.getElementById("livePillText").textContent = tr("TRIP ENDED", "行程已结束");
         document.getElementById("freshnessText").textContent = "";
 
         const card = document.getElementById("trackCard");
         card.className = "track-card ended";
         document.getElementById("heroEyebrow").className = "hero-eyebrow blue";
-        document.getElementById("heroEyebrow").textContent = L("SHARED TRIP RECORD", "行程时间记录");
-        document.getElementById("heroStop").textContent = L("This shared trip has ended", "本次行程分享已结束");
+        document.getElementById("heroEyebrow").textContent = tr("SHARED TRIP RECORD", "行程时间记录");
+        document.getElementById("heroStop").textContent = tr("This shared trip has ended", "本次行程分享已结束");
         document.getElementById("heroEtaBox").style.display = "none";
         document.getElementById("progressWrap").style.display = "none";
 
@@ -718,10 +718,10 @@
         if (boardingName || dropoffName) {
           document.getElementById("metaDivider").style.display = "block";
           if (boardingName) {
-            metaRows.innerHTML += `<div class="meta-row"><span class="meta-dot green"></span><span class="meta-key">${L("Boarding:", "乘客上车：")}</span><span class="meta-val">${boardingName}</span><span class="meta-right muted">${fmtClock(boardingTime)}</span></div>`;
+            metaRows.innerHTML += `<div class="meta-row"><span class="meta-dot green"></span><span class="meta-key">${tr("Boarding:", "乘客上车：")}</span><span class="meta-val">${boardingName}</span><span class="meta-right muted">${fmtClock(boardingTime)}</span></div>`;
           }
           if (dropoffName) {
-            metaRows.innerHTML += `<div class="meta-row"><span class="meta-dot orange"></span><span class="meta-key">${L("Drop-off:", "乘客下车：")}</span><span class="meta-val">${dropoffName}</span><span class="meta-right muted">${fmtClock(dropoffTime)}</span></div>`;
+            metaRows.innerHTML += `<div class="meta-row"><span class="meta-dot orange"></span><span class="meta-key">${tr("Drop-off:", "乘客下车：")}</span><span class="meta-val">${dropoffName}</span><span class="meta-right muted">${fmtClock(dropoffTime)}</span></div>`;
           }
         }
         renderTimeline(stopsList || [], null, null, null);
@@ -740,9 +740,9 @@
           const isN = nextId && st.id === nextId;
           const cls = isB ? "boarding" : (isD ? "dropoff" : (isN ? "next" : (st.passed ? "passed" : "")));
           let tag = "";
-          if (isB) tag = `<div class="stop-tag green">${L("PASSENGER BOARDING", "乘客上车站")}</div>`;
-          else if (isD) tag = `<div class="stop-tag orange">${L("PASSENGER DROP-OFF", "乘客下车站")}</div>`;
-          else if (isN) tag = `<div class="stop-tag blue">${L("BUS NEXT STOP", "车辆下一站")}</div>`;
+          if (isB) tag = `<div class="stop-tag green">${tr("PASSENGER BOARDING", "乘客上车站")}</div>`;
+          else if (isD) tag = `<div class="stop-tag orange">${tr("PASSENGER DROP-OFF", "乘客下车站")}</div>`;
+          else if (isN) tag = `<div class="stop-tag blue">${tr("BUS NEXT STOP", "车辆下一站")}</div>`;
           return `<div class="stop-item ${cls}">
             <div class="stop-left">
               <span class="stop-bullet"></span>
@@ -769,10 +769,10 @@
         const pill = document.getElementById("livePill");
         if (state.isArrived) {
           pill.className = "live-pill arrived";
-          document.getElementById("livePillText").textContent = L("ARRIVED", "已到站");
+          document.getElementById("livePillText").textContent = tr("ARRIVED", "已到站");
         } else {
           pill.className = "live-pill";
-          document.getElementById("livePillText").textContent = L("LIVE TRIP TRACKING", "实时追踪好友行程");
+          document.getElementById("livePillText").textContent = tr("LIVE TRIP TRACKING", "实时追踪好友行程");
         }
         document.getElementById("freshnessText").textContent = state.freshness || "";
 
@@ -785,19 +785,19 @@
 
         if (state.isArrived) {
           eyebrow.className = "hero-eyebrow green";
-          eyebrow.textContent = L("ARRIVED AT DROP-OFF ✓", "已到达乘客下车站 ✓");
+          eyebrow.textContent = tr("ARRIVED AT DROP-OFF ✓", "已到达乘客下车站 ✓");
           document.getElementById("heroStop").textContent = state.dropoffName || state.nextStopName || "";
         } else if (hasDrop) {
           eyebrow.className = "hero-eyebrow";
-          eyebrow.textContent = L("PASSENGER DROP-OFF", "乘客预计下车");
+          eyebrow.textContent = tr("PASSENGER DROP-OFF", "乘客预计下车");
           document.getElementById("heroStop").textContent = state.dropoffName;
           minsEl.className = "hero-mins";
           minsEl.textContent = fmtMins(state.dropoffTime, now);
           clockEl.textContent = fmtClock(state.dropoffTime);
         } else {
           eyebrow.className = "hero-eyebrow blue";
-          eyebrow.textContent = L("BUS NEXT STOP", "车辆下一站");
-          document.getElementById("heroStop").textContent = state.nextStopName || L("Locating bus...", "正在获取车辆位置...");
+          eyebrow.textContent = tr("BUS NEXT STOP", "车辆下一站");
+          document.getElementById("heroStop").textContent = state.nextStopName || tr("Locating bus...", "正在获取车辆位置...");
           minsEl.className = "hero-mins blue";
           minsEl.textContent = fmtMins(state.nextStopTime, now);
           clockEl.textContent = fmtClock(state.nextStopTime);
@@ -808,8 +808,8 @@
         if (hasDrop && typeof state.remainingStops === "number") {
           pWrap.style.display = "block";
           document.getElementById("progressLabel").textContent = state.isArrived
-            ? L("Arrived ✓", "已到站 ✓")
-            : L(
+            ? tr("Arrived ✓", "已到站 ✓")
+            : tr(
                 state.remainingStops === 1 ? "1 stop to drop-off" : `${state.remainingStops} stops to drop-off`,
                 `距乘客下车还剩 ${state.remainingStops} 站`
               );
@@ -828,7 +828,7 @@
           anyMeta = true;
           metaRows.innerHTML += `<div class="meta-row">
             <span class="meta-dot blue"></span>
-            <span class="meta-key">${L("Next stop:", "车辆下一站：")}</span>
+            <span class="meta-key">${tr("Next stop:", "车辆下一站：")}</span>
             <span class="meta-val">${state.nextStopName}</span>
             <span class="meta-right">${fmtMins(state.nextStopTime, now)} · ${fmtClock(state.nextStopTime)}</span>
           </div>`;
@@ -837,7 +837,7 @@
           anyMeta = true;
           metaRows.innerHTML += `<div class="meta-row">
             <span class="meta-dot green"></span>
-            <span class="meta-key">${L("Boarding:", "乘客上车：")}</span>
+            <span class="meta-key">${tr("Boarding:", "乘客上车：")}</span>
             <span class="meta-val">${state.boardingName}</span>
             ${state.boardingTime ? `<span class="meta-right muted">${fmtClock(state.boardingTime)}</span>` : ""}
           </div>`;
@@ -925,7 +925,7 @@
         const progress = dropIdx >= 0 ? Math.max(0.08, Math.min(0.96, (Math.min(nextIdx, dropIdx) - startIdx) / segTotal)) : 0.25;
 
         const ageSec = status.lastUpdateTime ? Math.max(1, Math.floor((now.getTime() - status.lastUpdateTime) / 1000)) : null;
-        const freshness = ageSec !== null ? (ageSec < 60 ? L(`Live · ${ageSec}s ago`, `实时 · ${ageSec}秒前`) : L(`Live · ${Math.floor(ageSec / 60)}m ago`, `实时 · ${Math.floor(ageSec / 60)}分前`)) : "";
+        const freshness = ageSec !== null ? (ageSec < 60 ? tr(`Live · ${ageSec}s ago`, `实时 · ${ageSec}秒前`) : tr(`Live · ${Math.floor(ageSec / 60)}m ago`, `实时 · ${Math.floor(ageSec / 60)}分前`)) : "";
 
         renderLiveState({
           expired,
@@ -1010,7 +1010,7 @@
           expired,
           headsign: h || `MBTA ${routeLabel}`,
           agency: "MBTA · Greater Boston",
-          freshness: veh ? L("Live · MBTA GPS", "实时 · MBTA GPS") : "",
+          freshness: veh ? tr("Live · MBTA GPS", "实时 · MBTA GPS") : "",
           isArrived,
           remainingStops,
           progress,
@@ -1035,7 +1035,7 @@
       function renderDemoPreview() {
         const banner = document.getElementById("demoBanner");
         banner.style.display = "block";
-        banner.textContent = L(
+        banner.textContent = tr(
           "Preview Mode · Share any live trip from CityStop to generate a real tracking link",
           "预览模式 · 从 CityStop App 分享任意行程即可生成实时追踪链接"
         );
@@ -1053,7 +1053,7 @@
           headsign: "Seattle 5th Ave",
           agency: "Sound Transit",
           routeColor: "#2b5b84",
-          freshness: L("Live · 12s ago", "实时 · 12秒前"),
+          freshness: tr("Live · 12s ago", "实时 · 12秒前"),
           isArrived: false,
           remainingStops: 1,
           progress: 0.56,
