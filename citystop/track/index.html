@@ -639,10 +639,11 @@
       const n = params.get("n") || params.get("short") || "";
       const t = params.get("t") || params.get("trip") || "";
       const f = params.get("f") || params.get("from") || "";
-      const s = params.get("s") || params.get("toId") || "";
+      const rawS = params.get("s") || params.get("toId") || "";
+      const s = (f && rawS === f) ? "" : rawS;
       const h = params.get("h") || params.get("headsign") || "";
       const fn = params.get("fn") || params.get("fromName") || "";
-      const tn = params.get("tn") || params.get("toName") || "";
+      const tn = (f && rawS === f) ? "" : (params.get("tn") || params.get("toName") || "");
       const tsParam = params.get("ts") ? Number(params.get("ts")) : null;
       const etaParam = params.get("eta") ? Number(params.get("eta")) : null;
       const btParam = params.get("bt") ? Number(params.get("bt")) : null;
