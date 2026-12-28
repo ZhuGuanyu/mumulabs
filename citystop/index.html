@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CityStop — Real-Time Transit for iOS · Free &amp; Ad-Free</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
   <meta name="description" content="CityStop is a fast, 100% free, ad-free iOS transit app with real-time arrivals, Dynamic Island countdowns, smart get-off alarms, and private live trip sharing across Greater Seattle and Greater Boston." />
   <meta property="og:title" content="CityStop — Real-Time Transit for iOS" />
   <meta property="og:description" content="100% free, 0 ads, 0 subscriptions. Live bus, subway, light rail &amp; ferry tracking for Greater Seattle and Greater Boston." />
@@ -72,16 +74,19 @@
       text-align: center;
     }
     .app-icon-lg {
-      width: 76px;
-      height: 76px;
+      width: 82px;
+      height: 82px;
       border-radius: 20px;
-      background: linear-gradient(135deg, #2bb656, #15803d);
-      display: grid;
-      place-items: center;
-      font-size: 38px;
+      overflow: hidden;
       margin: 0 auto 20px;
-      box-shadow: 0 16px 36px rgba(43, 182, 86, 0.35);
-      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+    }
+    .app-icon-lg img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
     }
     .free-pill {
       display: inline-block;
@@ -263,7 +268,7 @@
     </header>
 
     <section class="hero">
-      <div class="app-icon-lg">🚌</div>
+      <div class="app-icon-lg"><img src="icon.png" alt="CityStop app icon" /></div>
       <div class="free-pill">100% Free · 0 Ads · 0 Subscriptions</div>
       <h1>Real-time transit.<br/>Zero clutter.</h1>
       <p>
