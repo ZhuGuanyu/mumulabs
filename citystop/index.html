@@ -2,1093 +2,355 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>CityStop — Live Bus Trip Tracking</title>
-  <meta name="description" content="Track your friend's live bus location, next stop, and arrival ETA in real time with CityStop. Live transit vehicle only — no personal GPS shared." />
-  <meta property="og:title" content="Live Bus Trip Tracking · CityStop" />
-  <meta property="og:description" content="Tap to track this live bus location, next stop, and arrival ETA. Live transit vehicle only — no personal GPS shared." />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CityStop — Real-Time Transit for iOS · Free &amp; Ad-Free</title>
+  <meta name="description" content="CityStop is a fast, 100% free, ad-free iOS transit app with real-time arrivals, Dynamic Island countdowns, smart get-off alarms, and private live trip sharing across Greater Seattle and Greater Boston." />
+  <meta property="og:title" content="CityStop — Real-Time Transit for iOS" />
+  <meta property="og:description" content="100% free, 0 ads, 0 subscriptions. Live bus, subway, light rail &amp; ferry tracking for Greater Seattle and Greater Boston." />
+  <script>
+    // Backward compatibility: forward legacy shared trip links (?r=...&t=...) straight to /citystop/track/
+    (function () {
+      const p = new URLSearchParams(window.location.search);
+      if ((p.get("r") || p.get("route")) && (p.get("t") || p.get("trip"))) {
+        window.location.replace("./track/" + window.location.search);
+      }
+    })();
+  </script>
   <style>
     :root {
       color-scheme: dark;
       --bg: #070e1a;
-      --sheet: #0e1829;
-      --card: #132138;
-      --card-border: rgba(56, 189, 248, 0.28);
-      --hairline: rgba(255, 255, 255, 0.09);
+      --surface: #101d33;
+      --surface-2: #162744;
+      --border: rgba(255, 255, 255, 0.11);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #38bdf8;
       --green: #2bb656;
-      --orange: #f97316;
-      --route-bg: #2b5b84;
+      --blue: #38bdf8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", system-ui, sans-serif;
-      overflow-x: hidden;
-    }
-
-    /* App Shell */
-    .shell {
-      max-width: 480px;
-      margin: 0 auto;
+      background: radial-gradient(circle at 20% 0%, #132c4e 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.6;
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      background: var(--bg);
-      position: relative;
     }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 960px; margin: 0 auto; padding: 0 22px; }
 
-    /* WeChat Open-in-Safari Tip */
-    .wx-tip {
-      display: none;
-      background: rgba(14, 165, 233, 0.18);
-      border-bottom: 1px solid rgba(56, 189, 248, 0.35);
-      color: #e0f2fe;
-      padding: 10px 16px;
-      font-size: 12.5px;
-      line-height: 1.4;
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 17px;
+    }
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2bb656, #0ea5e9);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      color: #fff;
+      font-weight: 900;
+    }
+    nav { display: flex; gap: 18px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    nav a:hover { color: var(--text); }
+
+    .hero {
+      padding: 64px 0 46px;
       text-align: center;
     }
-
-    /* Map Region */
-    .map-wrap {
-      position: relative;
-      height: 40vh;
-      min-height: 250px;
-      max-height: 360px;
-      width: 100%;
-      background: #0b1628;
+    .app-icon-lg {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #2bb656, #15803d);
+      display: grid;
+      place-items: center;
+      font-size: 38px;
+      margin: 0 auto 20px;
+      box-shadow: 0 16px 36px rgba(43, 182, 86, 0.35);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
     }
-    #map {
-      width: 100%;
-      height: 100%;
-      z-index: 1;
+    .free-pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #4ade80;
+      background: rgba(43, 182, 86, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.28);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
     }
-    .leaflet-control-attribution {
-      font-size: 9px !important;
-      background: rgba(7, 14, 26, 0.65) !important;
-      color: rgba(255, 255, 255, 0.45) !important;
+    h1 {
+      font-size: clamp(32px, 5vw, 50px);
+      font-weight: 900;
+      letter-spacing: -1px;
+      line-height: 1.12;
+      margin-bottom: 16px;
     }
-    .leaflet-control-attribution a { color: rgba(255, 255, 255, 0.6) !important; }
-
-    /* Floating Route Badge on Map */
-    .map-overlay-top {
-      position: absolute;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 500;
+    .hero p {
+      max-width: 610px;
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+    .hero-actions {
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      pointer-events: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
     }
-    .route-pill {
-      pointer-events: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .route-badge {
+    .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: var(--route-bg);
-      color: #fff;
-      font-weight: 900;
-      font-size: 24px;
-      padding: 5px 14px;
-      border-radius: 13px;
-      letter-spacing: -0.4px;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
-      border: 1.5px solid rgba(255, 255, 255, 0.22);
-      width: fit-content;
-    }
-    .agency-chip {
-      background: rgba(11, 20, 36, 0.82);
-      backdrop-filter: blur(10px);
-      color: #e2e8f0;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      width: fit-content;
-    }
-    .open-app-top {
-      pointer-events: auto;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(11, 20, 36, 0.88);
-      backdrop-filter: blur(12px);
-      color: #fff;
-      text-decoration: none;
-      font-size: 12px;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 14px;
+      font-size: 15px;
       font-weight: 800;
-      padding: 8px 13px;
-      border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+      transition: transform 0.12s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: linear-gradient(135deg, #2bb656, #16a34a);
+      color: #fff;
+      box-shadow: 0 10px 26px rgba(34, 197, 94, 0.30);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text);
     }
 
-    /* Sheet Content */
-    .sheet {
-      flex: 1;
-      background: var(--sheet);
-      border-top-left-radius: 24px;
-      border-top-right-radius: 24px;
-      margin-top: -18px;
-      z-index: 400;
-      padding: 12px 16px 118px;
-      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    .section-title {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.4px;
+      margin-bottom: 8px;
     }
-    .grabber {
-      width: 38px;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 999px;
-      margin: 0 auto 12px;
+    .section-sub {
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 22px;
     }
 
-    /* Status Header */
-    .status-row {
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 52px;
+    }
+    .card {
+      background: linear-gradient(160deg, var(--surface-2) 0%, var(--surface) 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+    }
+    .card-emoji { font-size: 24px; margin-bottom: 10px; }
+    .card h3 { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+    .card p { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+
+    /* Cities Section */
+    .cities-panel {
+      background: linear-gradient(160deg, var(--surface-2) 0%, var(--surface) 100%);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 28px;
+      margin-bottom: 52px;
+    }
+    .city-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .city-card {
+      background: rgba(7, 14, 26, 0.55);
+      border: 1px solid rgba(74, 222, 128, 0.25);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .city-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
       margin-bottom: 8px;
     }
-    .status-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .live-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(2, 132, 199, 0.22);
-      color: var(--accent);
+    .city-name { font-size: 17px; font-weight: 800; }
+    .city-live {
       font-size: 10.5px;
       font-weight: 900;
       letter-spacing: 0.5px;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-    .live-pill.ended {
-      background: rgba(148, 163, 184, 0.16);
-      color: var(--muted);
-    }
-    .live-pill.arrived {
-      background: rgba(43, 182, 86, 0.18);
       color: #4ade80;
+      background: rgba(43, 182, 86, 0.16);
+      padding: 4px 9px;
+      border-radius: 999px;
     }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 8px var(--accent);
-      animation: pulse 1.8s infinite;
-    }
-    .live-pill.ended .dot { background: #94a3b8; box-shadow: none; animation: none; }
-    .live-pill.arrived .dot { background: #4ade80; box-shadow: 0 0 8px #4ade80; animation: none; }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.85); }
-    }
-    .freshness {
-      font-size: 11px;
-      font-weight: 700;
+    .city-agencies {
+      font-size: 13px;
       color: var(--muted);
+      line-height: 1.5;
     }
-    .headsign-row {
+
+    /* Request a City Box */
+    .request-box {
+      border-top: 1px solid var(--border);
+      padding-top: 22px;
+    }
+    .request-title { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+    .request-sub { font-size: 13.5px; color: var(--muted); margin-bottom: 14px; }
+    .city-chips {
       display: flex;
-      align-items: center;
-      gap: 7px;
-      margin-bottom: 12px;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text);
+      flex-wrap: wrap;
+      gap: 9px;
     }
-    .headsign-arrow {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--accent);
-      color: #07101f;
+    .chip {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      font-weight: 900;
-      flex-shrink: 0;
-    }
-
-    /* Main Option-A Tracking Card */
-    .track-card {
-      background: var(--card);
-      border: 1.2px solid var(--card-border);
-      border-radius: 18px;
-      padding: 15px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-      margin-bottom: 14px;
-    }
-    .track-card.ended {
-      border-color: var(--hairline);
-    }
-    .hero-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .hero-eyebrow {
-      font-size: 10.5px;
-      font-weight: 900;
-      letter-spacing: 0.6px;
-      color: var(--orange);
-      margin-bottom: 3px;
-    }
-    .hero-eyebrow.blue { color: var(--accent); }
-    .hero-eyebrow.green { color: #4ade80; }
-    .hero-stop {
-      font-size: 18px;
-      font-weight: 800;
-      line-height: 1.22;
-      color: var(--text);
-    }
-    .hero-eta {
-      text-align: right;
-      flex-shrink: 0;
-    }
-    .hero-mins {
-      font-size: 20px;
-      font-weight: 900;
-      color: var(--orange);
-      line-height: 1.1;
-    }
-    .hero-mins.blue { color: var(--accent); }
-    .hero-mins.green { color: #4ade80; }
-    .hero-clock {
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Progress Bar */
-    .progress-wrap {
-      margin-top: 12px;
-    }
-    .progress-label {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 7px;
-    }
-    .progress-track {
-      position: relative;
-      height: 14px;
-      display: flex;
-      align-items: center;
-    }
-    .progress-bg {
-      position: absolute;
-      left: 6px;
-      right: 6px;
-      height: 5px;
+      gap: 6px;
+      padding: 8px 14px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.22);
-    }
-    .progress-fill {
-      position: absolute;
-      left: 6px;
-      height: 5px;
-      border-radius: 999px;
-      background: var(--accent);
-      transition: width 0.5s ease;
-    }
-    .progress-knob {
-      position: absolute;
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      background: #fff;
-      border: 2.5px solid var(--accent);
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
-      transform: translateX(-50%);
-      transition: left 0.5s ease;
-    }
-    .progress-end {
-      position: absolute;
-      right: 0;
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      background: var(--orange);
-      border: 1.5px solid #fff;
-    }
-
-    .divider {
-      height: 1px;
-      background: var(--hairline);
-      margin: 12px 0 10px;
-    }
-    .meta-rows {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .meta-row {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 12.5px;
-    }
-    .meta-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-    .meta-dot.blue { background: var(--accent); }
-    .meta-dot.green { background: var(--green); }
-    .meta-dot.orange { background: var(--orange); }
-    .meta-key {
-      color: var(--muted);
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .meta-val {
-      color: var(--text);
-      font-weight: 700;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      flex: 1;
-    }
-    .meta-right {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--accent);
-      flex-shrink: 0;
-      font-variant-numeric: tabular-nums;
-    }
-    .meta-right.muted { color: var(--muted); }
-
-    /* Timeline List */
-    .timeline {
-      display: flex;
-      flex-direction: column;
-      border-radius: 16px;
-      overflow: hidden;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--hairline);
-      margin-bottom: 14px;
-    }
-    .stop-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--hairline);
-    }
-    .stop-item:last-child { border-bottom: none; }
-    .stop-item.boarding { background: rgba(43, 182, 86, 0.10); }
-    .stop-item.dropoff { background: rgba(249, 115, 22, 0.11); }
-    .stop-item.next { background: rgba(56, 189, 248, 0.08); }
-    .stop-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-    .stop-bullet {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      border: 2px solid #fff;
-      background: #475569;
-      flex-shrink: 0;
-    }
-    .stop-item.boarding .stop-bullet { background: var(--green); }
-    .stop-item.dropoff .stop-bullet { background: var(--orange); }
-    .stop-item.next .stop-bullet { background: var(--accent); }
-    .stop-item.passed { opacity: 0.55; }
-    .stop-tag {
-      font-size: 9.5px;
-      font-weight: 900;
-      letter-spacing: 0.4px;
-      margin-bottom: 2px;
-    }
-    .stop-tag.green { color: #4ade80; }
-    .stop-tag.orange { color: var(--orange); }
-    .stop-tag.blue { color: var(--accent); }
-    .stop-name {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text);
-      line-height: 1.25;
-    }
-    .stop-time {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--muted);
-      flex-shrink: 0;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Privacy note */
-    .privacy {
-      text-align: center;
-      font-size: 11.5px;
-      color: rgba(148, 163, 184, 0.78);
-      padding: 4px 8px 12px;
-    }
-
-    /* Sticky App Download Conversion Bar (The Hook!) */
-    .cta-bar {
-      position: fixed;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 100%;
-      max-width: 480px;
-      z-index: 600;
-      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
-      background: rgba(8, 15, 29, 0.92);
-      backdrop-filter: blur(18px);
-      border-top: 1px solid rgba(255, 255, 255, 0.11);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .cta-info {
-      min-width: 0;
-    }
-    .cta-title {
       font-size: 13px;
-      font-weight: 800;
-      color: #fff;
-      line-height: 1.25;
-    }
-    .cta-sub {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
-      line-height: 1.25;
-    }
-    .cta-btn {
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #2bb656, #16a34a);
-      color: #fff;
-      text-decoration: none;
-      font-size: 13px;
-      font-weight: 800;
-      padding: 10px 15px;
-      border-radius: 12px;
-      box-shadow: 0 6px 18px rgba(34, 197, 94, 0.32);
-    }
-
-    /* Custom Bus Marker */
-    .bus-marker {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: #fff;
-      border: 3px solid #2b5b84;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
-    }
-    .demo-banner {
-      display: none;
-      margin-bottom: 10px;
-      padding: 8px 12px;
-      border-radius: 12px;
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fcd34d;
-      font-size: 11.5px;
       font-weight: 700;
-      text-align: center;
+      background: rgba(56, 189, 248, 0.11);
+      border: 1px solid rgba(56, 189, 248, 0.30);
+      color: #e0f2fe;
+      transition: background 0.15s ease;
     }
+    .chip:hover { background: rgba(56, 189, 248, 0.22); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 26px 0 40px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .footer-links { display: flex; gap: 18px; }
+    .footer-links a:hover { color: var(--text); }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <div id="wxTip" class="wx-tip">
-      微信内置浏览器可先直接查看实时车况；如需在 <strong>CityStop App</strong> 灵动岛追踪，请点右上角 <strong>··· → 在默认浏览器中打开</strong>。
-    </div>
+  <div class="container">
+    <header>
+      <a class="logo" href="../">
+        <div class="logo-mark">M</div>
+        <span>Mumu Labs</span>
+      </a>
+      <nav>
+        <a href="#cities">Cities</a>
+        <a href="support/">Support</a>
+        <a href="privacy/">Privacy</a>
+      </nav>
+    </header>
 
-    <div class="map-wrap">
-      <div id="map"></div>
-      <div class="map-overlay-top">
-        <div class="route-pill">
-          <div id="routeBadge" class="route-badge">510</div>
-          <div id="agencyChip" class="agency-chip">CityStop Live</div>
+    <section class="hero">
+      <div class="app-icon-lg">🚌</div>
+      <div class="free-pill">100% Free · 0 Ads · 0 Subscriptions</div>
+      <h1>Real-time transit.<br/>Zero clutter.</h1>
+      <p>
+        CityStop gives you live bus, subway, light rail, commuter rail, and ferry arrivals on iOS —
+        with Dynamic Island countdowns, smart get-off alarms, and private live trip sharing.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="mailto:support@mumulabs.app?subject=CityStop%20TestFlight%20Beta">Join TestFlight Beta (iOS)</a>
+        <a class="btn btn-secondary" href="#cities">Supported Cities</a>
+        <a class="btn btn-secondary" href="track/?demo=1">Live Share Preview</a>
+      </div>
+    </section>
+
+    <section>
+      <div class="grid-4">
+        <div class="card">
+          <div class="card-emoji">⚡️</div>
+          <h3>Live GPS &amp; Arrivals</h3>
+          <p>See every nearby route unlocked for free, live vehicle pins on the map, and real-time countdowns.</p>
         </div>
-        <a id="openAppTop" class="open-app-top" href="citystop://">↗ Open in App</a>
-      </div>
-    </div>
-
-    <div class="sheet">
-      <div class="grabber"></div>
-      <div id="demoBanner" class="demo-banner"></div>
-
-      <div class="status-row">
-        <div class="status-left">
-          <div id="livePill" class="live-pill"><span class="dot"></span><span id="livePillText">LIVE TRIP TRACKING</span></div>
-          <span id="freshnessText" class="freshness"></span>
+        <div class="card">
+          <div class="card-emoji">🏝️</div>
+          <h3>Dynamic Island</h3>
+          <p>Keep your bus countdown or next-stop progress right on your Lock Screen and Dynamic Island.</p>
+        </div>
+        <div class="card">
+          <div class="card-emoji">🔔</div>
+          <h3>Smart Get-Off Alarms</h3>
+          <p>On-board GPS fusion alerts you before your stop so you never miss a stop on express routes.</p>
+        </div>
+        <div class="card">
+          <div class="card-emoji">🔒</div>
+          <h3>Private Trip Sharing</h3>
+          <p>Send a live bus link to friends so they know when you'll arrive — without sharing your personal GPS.</p>
         </div>
       </div>
+    </section>
 
-      <div class="headsign-row">
-        <span class="headsign-arrow">→</span>
-        <span id="headsignText">Loading trip...</span>
-      </div>
+    <section id="cities" class="cities-panel">
+      <h2 class="section-title">Supported Cities</h2>
+      <p class="section-sub">Automatic region detection — open CityStop anywhere in our supported metros for instant live transit.</p>
 
-      <div id="trackCard" class="track-card">
-        <div class="hero-row">
-          <div>
-            <div id="heroEyebrow" class="hero-eyebrow">PASSENGER DROP-OFF</div>
-            <div id="heroStop" class="hero-stop">Loading...</div>
+      <div class="city-grid">
+        <div class="city-card">
+          <div class="city-head">
+            <div class="city-name">Seattle &amp; Puget Sound</div>
+            <div class="city-live">LIVE</div>
           </div>
-          <div id="heroEtaBox" class="hero-eta">
-            <div id="heroMins" class="hero-mins">--</div>
-            <div id="heroClock" class="hero-clock">--:--</div>
+          <div class="city-agencies">
+            King County Metro · Sound Transit (Link 1 &amp; 2 Line, ST Express, Sounder) · Community Transit · Pierce Transit · Kitsap Transit · Washington State Ferries
           </div>
         </div>
 
-        <div id="progressWrap" class="progress-wrap" style="display:none;">
-          <div id="progressLabel" class="progress-label"></div>
-          <div class="progress-track">
-            <div class="progress-bg"></div>
-            <div id="progressFill" class="progress-fill" style="width:20%;"></div>
-            <div id="progressKnob" class="progress-knob" style="left:20%;"></div>
-            <div class="progress-end"></div>
+        <div class="city-card">
+          <div class="city-head">
+            <div class="city-name">Greater Boston</div>
+            <div class="city-live">LIVE</div>
+          </div>
+          <div class="city-agencies">
+            MBTA Subway (Red, Orange, Blue, Green Line B–E) · MBTA Bus &amp; Silver Line · Commuter Rail (all 12 lines incl. Lowell Line) · MBTA Ferry
           </div>
         </div>
-
-        <div id="metaDivider" class="divider" style="display:none;"></div>
-        <div id="metaRows" class="meta-rows"></div>
       </div>
 
-      <div id="timeline" class="timeline" style="display:none;"></div>
-
-      <div id="privacyNote" class="privacy">🔒 Live transit vehicle only · No personal phone GPS shared</div>
-    </div>
-
-    <div class="cta-bar">
-      <div class="cta-info">
-        <div id="ctaTitle" class="cta-title">Track on Lock Screen with CityStop</div>
-        <div id="ctaSub" class="cta-sub">Live Island countdown · Get-off alerts · 100% Free</div>
+      <div class="request-box">
+        <div class="request-title">Don't see your city yet? Request a City</div>
+        <div class="request-sub">We're expanding across North America based on rider votes. Tap a city below to request it in 10 seconds:</div>
+        <div class="city-chips">
+          <a class="chip" href="mailto:support@mumulabs.app?subject=CityStop%20City%20Request:%20New%20York%20City&body=Hi%20Mumu%20Labs%2C%0A%0APlease%20add%20New%20York%20City%20(MTA)%20to%20CityStop!">+ New York City</a>
+          <a class="chip" href="mailto:support@mumulabs.app?subject=CityStop%20City%20Request:%20San%20Francisco%20Bay%20Area&body=Hi%20Mumu%20Labs%2C%0A%0APlease%20add%20SF%20Bay%20Area%20to%20CityStop!">+ SF Bay Area</a>
+          <a class="chip" href="mailto:support@mumulabs.app?subject=CityStop%20City%20Request:%20Chicago&body=Hi%20Mumu%20Labs%2C%0A%0APlease%20add%20Chicago%20(CTA)%20to%20CityStop!">+ Chicago</a>
+          <a class="chip" href="mailto:support@mumulabs.app?subject=CityStop%20City%20Request:%20Washington%20DC&body=Hi%20Mumu%20Labs%2C%0A%0APlease%20add%20Washington%20DC%20(WMATA)%20to%20CityStop!">+ Washington DC</a>
+          <a class="chip" href="mailto:support@mumulabs.app?subject=CityStop%20City%20Request:%20Los%20Angeles&body=Hi%20Mumu%20Labs%2C%0A%0APlease%20add%20Los%20Angeles%20(LA%20Metro)%20to%20CityStop!">+ Los Angeles</a>
+          <a class="chip" href="mailto:support@mumulabs.app?subject=CityStop%20City%20Request&body=Hi%20Mumu%20Labs%2C%0A%0APlease%20add%20my%20city%20to%20CityStop%3A%20">+ Request Another City</a>
+        </div>
       </div>
-      <a id="ctaBtn" class="cta-btn" href="citystop://">Open App</a>
-    </div>
+    </section>
+
+    <footer>
+      <div>© 2026 MUMU, LLC (Mumu Labs) · Snohomish, Washington</div>
+      <div class="footer-links">
+        <a href="../">Mumu Labs</a>
+        <a href="privacy/">Privacy Policy</a>
+        <a href="support/">Support</a>
+        <a href="mailto:support@mumulabs.app">support@mumulabs.app</a>
+      </div>
+    </footer>
   </div>
-
-  <script>
-    (function () {
-      const params = new URLSearchParams(window.location.search);
-      const r = params.get("r") || params.get("route") || "";
-      const n = params.get("n") || params.get("short") || "";
-      const t = params.get("t") || params.get("trip") || "";
-      const f = params.get("f") || params.get("from") || "";
-      const s = params.get("s") || params.get("toId") || "";
-      const h = params.get("h") || params.get("headsign") || "";
-      const fn = params.get("fn") || params.get("fromName") || "";
-      const tn = params.get("tn") || params.get("toName") || "";
-      const tsParam = params.get("ts") ? Number(params.get("ts")) : null;
-      const etaParam = params.get("eta") ? Number(params.get("eta")) : null;
-      const btParam = params.get("bt") ? Number(params.get("bt")) : null;
-
-      const isZh = (navigator.language || "").toLowerCase().startsWith("zh");
-      const L = (en, zh) => (isZh ? zh : en);
-
-      const isDemo = !(r && t);
-      const isMBTA = r.startsWith("mbta:");
-      const MBTA_KEY = "6fb34e7978044f71bfe1238bf78adaf0";
-
-      // Build deep link preserving all parameters
-      const q = new URLSearchParams();
-      if (r) q.set("r", r);
-      if (n) q.set("n", n);
-      if (t) q.set("t", t);
-      if (f) q.set("f", f);
-      if (s) q.set("s", s);
-      if (h) q.set("h", h);
-      if (fn) q.set("fn", fn);
-      if (tn) q.set("tn", tn);
-      if (tsParam) q.set("ts", String(tsParam));
-      if (etaParam) q.set("eta", String(etaParam));
-      if (btParam) q.set("bt", String(btParam));
-      const deepLink = r && t ? ("citystop://t?" + q.toString()) : "citystop://";
-
-      document.getElementById("openAppTop").href = deepLink;
-      document.getElementById("openAppTop").textContent = L("↗ Open in App", "↗ 在 App 中打开");
-      document.getElementById("ctaBtn").href = deepLink;
-      document.getElementById("ctaBtn").textContent = L("Open App", "打开 App");
-      document.getElementById("ctaTitle").textContent = L(
-        "Track on Lock Screen with CityStop",
-        "用 CityStop 灵动岛实时看车"
-      );
-      document.getElementById("ctaSub").textContent = L(
-        "Live Island · Get-off alerts · 100% Free, No Ads",
-        "锁屏倒计时 · 到站提醒 · 全城线路免费无广告"
-      );
-      document.getElementById("privacyNote").textContent = L(
-        "🔒 Live transit vehicle only · No personal phone GPS shared",
-        "🔒 仅追踪公交车实时位置 · 不包含任何个人手机定位"
-      );
-
-      if (/MicroMessenger/i.test(navigator.userAgent || "")) {
-        document.getElementById("wxTip").style.display = "block";
-      }
-
-      const routeLabel = n || (r ? r.replace(/^mbta:/, "").split("_").pop() : "510");
-      document.getElementById("routeBadge").textContent = routeLabel;
-      document.getElementById("agencyChip").textContent = isMBTA ? "MBTA · Boston" : "CityStop · Live";
-      document.getElementById("headsignText").textContent = h || (isDemo ? "Seattle 5th Ave" : `Route ${routeLabel}`);
-
-      // Initialize Leaflet Map
-      const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([47.6205, -122.3321], 12);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
-      }).addTo(map);
-
-      let mapLayer = L.layerGroup().addTo(map);
-      let didInitialFit = false;
-
-      function fmtClock(date) {
-        if (!date) return "--:--";
-        return date.toLocaleTimeString(isZh ? "zh-CN" : "en-US", { hour: "numeric", minute: "2-digit" });
-      }
-      function fmtMins(date, now) {
-        if (!date) return "--";
-        const m = Math.max(0, Math.floor((date.getTime() - now.getTime()) / 60000));
-        return m === 0 ? L("Now", "即将") : (isZh ? `${m} 分钟` : `${m} min`);
-      }
-
-      function isHardExpired(now) {
-        if (tsParam && (now.getTime() / 1000 - tsParam) > 4 * 3600) return true;
-        if (etaParam && (now.getTime() / 1000 - etaParam) > 2 * 3600) return true;
-        return false;
-      }
-
-      function renderEnded(boardingName, boardingTime, dropoffName, dropoffTime, stopsList) {
-        const pill = document.getElementById("livePill");
-        pill.className = "live-pill ended";
-        document.getElementById("livePillText").textContent = L("TRIP ENDED", "行程已结束");
-        document.getElementById("freshnessText").textContent = "";
-
-        const card = document.getElementById("trackCard");
-        card.className = "track-card ended";
-        document.getElementById("heroEyebrow").className = "hero-eyebrow blue";
-        document.getElementById("heroEyebrow").textContent = L("SHARED TRIP RECORD", "行程时间记录");
-        document.getElementById("heroStop").textContent = L("This shared trip has ended", "本次行程分享已结束");
-        document.getElementById("heroEtaBox").style.display = "none";
-        document.getElementById("progressWrap").style.display = "none";
-
-        const metaRows = document.getElementById("metaRows");
-        metaRows.innerHTML = "";
-        if (boardingName || dropoffName) {
-          document.getElementById("metaDivider").style.display = "block";
-          if (boardingName) {
-            metaRows.innerHTML += `<div class="meta-row"><span class="meta-dot green"></span><span class="meta-key">${L("Boarding:", "乘客上车：")}</span><span class="meta-val">${boardingName}</span><span class="meta-right muted">${fmtClock(boardingTime)}</span></div>`;
-          }
-          if (dropoffName) {
-            metaRows.innerHTML += `<div class="meta-row"><span class="meta-dot orange"></span><span class="meta-key">${L("Drop-off:", "乘客下车：")}</span><span class="meta-val">${dropoffName}</span><span class="meta-right muted">${fmtClock(dropoffTime)}</span></div>`;
-          }
-        }
-        renderTimeline(stopsList || [], null, null, null);
-      }
-
-      function renderTimeline(stops, boardingId, nextId, dropoffId) {
-        const el = document.getElementById("timeline");
-        if (!stops || stops.length === 0) {
-          el.style.display = "none";
-          return;
-        }
-        el.style.display = "flex";
-        el.innerHTML = stops.map(st => {
-          const isB = boardingId && st.id === boardingId;
-          const isD = dropoffId && st.id === dropoffId;
-          const isN = nextId && st.id === nextId;
-          const cls = isB ? "boarding" : (isD ? "dropoff" : (isN ? "next" : (st.passed ? "passed" : "")));
-          let tag = "";
-          if (isB) tag = `<div class="stop-tag green">${L("PASSENGER BOARDING", "乘客上车站")}</div>`;
-          else if (isD) tag = `<div class="stop-tag orange">${L("PASSENGER DROP-OFF", "乘客下车站")}</div>`;
-          else if (isN) tag = `<div class="stop-tag blue">${L("BUS NEXT STOP", "车辆下一站")}</div>`;
-          return `<div class="stop-item ${cls}">
-            <div class="stop-left">
-              <span class="stop-bullet"></span>
-              <div style="min-width:0;">${tag}<div class="stop-name">${st.name}</div></div>
-            </div>
-            <div class="stop-time">${fmtClock(st.eta)}</div>
-          </div>`;
-        }).join("");
-      }
-
-      function renderLiveState(state) {
-        const now = new Date();
-        if (state.expired) {
-          renderEnded(state.boardingName, state.boardingTime, state.dropoffName, state.dropoffTime, state.visibleStops);
-          return;
-        }
-
-        if (state.headsign) document.getElementById("headsignText").textContent = state.headsign;
-        if (state.agency) document.getElementById("agencyChip").textContent = state.agency;
-        if (state.routeColor) {
-          document.documentElement.style.setProperty("--route-bg", state.routeColor);
-        }
-
-        const pill = document.getElementById("livePill");
-        if (state.isArrived) {
-          pill.className = "live-pill arrived";
-          document.getElementById("livePillText").textContent = L("ARRIVED", "已到站");
-        } else {
-          pill.className = "live-pill";
-          document.getElementById("livePillText").textContent = L("LIVE TRIP TRACKING", "实时追踪好友行程");
-        }
-        document.getElementById("freshnessText").textContent = state.freshness || "";
-
-        // Option A Hero Row: Drop-off first when present!
-        const hasDrop = Boolean(state.dropoffName);
-        const eyebrow = document.getElementById("heroEyebrow");
-        const minsEl = document.getElementById("heroMins");
-        const clockEl = document.getElementById("heroClock");
-        document.getElementById("heroEtaBox").style.display = state.isArrived ? "none" : "block";
-
-        if (state.isArrived) {
-          eyebrow.className = "hero-eyebrow green";
-          eyebrow.textContent = L("ARRIVED AT DROP-OFF ✓", "已到达乘客下车站 ✓");
-          document.getElementById("heroStop").textContent = state.dropoffName || state.nextStopName || "";
-        } else if (hasDrop) {
-          eyebrow.className = "hero-eyebrow";
-          eyebrow.textContent = L("PASSENGER DROP-OFF", "乘客预计下车");
-          document.getElementById("heroStop").textContent = state.dropoffName;
-          minsEl.className = "hero-mins";
-          minsEl.textContent = fmtMins(state.dropoffTime, now);
-          clockEl.textContent = fmtClock(state.dropoffTime);
-        } else {
-          eyebrow.className = "hero-eyebrow blue";
-          eyebrow.textContent = L("BUS NEXT STOP", "车辆下一站");
-          document.getElementById("heroStop").textContent = state.nextStopName || L("Locating bus...", "正在获取车辆位置...");
-          minsEl.className = "hero-mins blue";
-          minsEl.textContent = fmtMins(state.nextStopTime, now);
-          clockEl.textContent = fmtClock(state.nextStopTime);
-        }
-
-        // Progress Bar
-        const pWrap = document.getElementById("progressWrap");
-        if (hasDrop && typeof state.remainingStops === "number") {
-          pWrap.style.display = "block";
-          document.getElementById("progressLabel").textContent = state.isArrived
-            ? L("Arrived ✓", "已到站 ✓")
-            : L(
-                state.remainingStops === 1 ? "1 stop to drop-off" : `${state.remainingStops} stops to drop-off`,
-                `距乘客下车还剩 ${state.remainingStops} 站`
-              );
-          const pct = Math.max(8, Math.min(96, Math.round((state.progress || 0.2) * 100)));
-          document.getElementById("progressFill").style.width = (state.isArrived ? 96 : pct) + "%";
-          document.getElementById("progressKnob").style.left = (state.isArrived ? 96 : pct) + "%";
-        } else {
-          pWrap.style.display = "none";
-        }
-
-        // Meta rows (Next Stop + Boarding)
-        const metaRows = document.getElementById("metaRows");
-        metaRows.innerHTML = "";
-        let anyMeta = false;
-        if (hasDrop && state.nextStopName && !state.isArrived) {
-          anyMeta = true;
-          metaRows.innerHTML += `<div class="meta-row">
-            <span class="meta-dot blue"></span>
-            <span class="meta-key">${L("Next stop:", "车辆下一站：")}</span>
-            <span class="meta-val">${state.nextStopName}</span>
-            <span class="meta-right">${fmtMins(state.nextStopTime, now)} · ${fmtClock(state.nextStopTime)}</span>
-          </div>`;
-        }
-        if (state.boardingName) {
-          anyMeta = true;
-          metaRows.innerHTML += `<div class="meta-row">
-            <span class="meta-dot green"></span>
-            <span class="meta-key">${L("Boarding:", "乘客上车：")}</span>
-            <span class="meta-val">${state.boardingName}</span>
-            ${state.boardingTime ? `<span class="meta-right muted">${fmtClock(state.boardingTime)}</span>` : ""}
-          </div>`;
-        }
-        document.getElementById("metaDivider").style.display = anyMeta ? "block" : "none";
-
-        renderTimeline(state.visibleStops, state.boardingId, state.nextStopId, state.dropoffId);
-
-        // Update Map Markers & Polyline
-        mapLayer.clearLayers();
-        const bounds = [];
-        if (state.allStops && state.allStops.length >= 2) {
-          const latlngs = state.allStops.map(st => [st.lat, st.lon]);
-          L.polyline(latlngs, { color: "#38bdf8", weight: 4.5, opacity: 0.78 }).addTo(mapLayer);
-        }
-        if (state.boardingCoord) {
-          L.circleMarker(state.boardingCoord, { radius: 7, color: "#fff", weight: 2, fillColor: "#2bb656", fillOpacity: 1 }).addTo(mapLayer);
-          bounds.push(state.boardingCoord);
-        }
-        if (state.dropoffCoord) {
-          L.circleMarker(state.dropoffCoord, { radius: 8, color: "#fff", weight: 2.5, fillColor: "#f97316", fillOpacity: 1 }).addTo(mapLayer);
-          bounds.push(state.dropoffCoord);
-        }
-        if (state.busCoord) {
-          const busIcon = L.divIcon({ className: "", html: `<div class="bus-marker">🚌</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
-          L.marker(state.busCoord, { icon: busIcon }).addTo(mapLayer);
-          bounds.push(state.busCoord);
-        }
-        if (!didInitialFit && bounds.length >= 2) {
-          map.fitBounds(bounds, { padding: [45, 45] });
-          didInitialFit = true;
-        } else if (!didInitialFit && bounds.length === 1) {
-          map.setView(bounds[0], 14);
-          didInitialFit = true;
-        }
-      }
-
-      // Live Data Fetcher: Seattle (OneBusAway)
-      async function fetchSeattleTrip() {
-        const now = new Date();
-        if (isHardExpired(now)) {
-          renderEnded(fn, btParam ? new Date(btParam * 1000) : null, tn, etaParam ? new Date(etaParam * 1000) : null, []);
-          return;
-        }
-        const url = `https://api.pugetsound.onebusaway.org/api/where/trip-details/${encodeURIComponent(t)}.json?key=TEST&includeTrip=true&includeSchedule=true&includeStatus=true`;
-        const resp = await fetch(url);
-        const json = await resp.json();
-        const entry = json?.data?.entry;
-        if (!entry || !entry.schedule?.stopTimes?.length) throw new Error("No trip details");
-
-        const stopMap = {};
-        (json.data.references?.stops || []).forEach(st => { stopMap[st.id] = st; });
-        const tripRef = (json.data.references?.trips || []).find(tr => tr.id === t);
-        const routeRef = (json.data.references?.routes || []).find(rt => rt.id === r);
-
-        const serviceDayMs = entry.serviceDate || new Date().setHours(0, 0, 0, 0);
-        const status = entry.status || {};
-        const devSec = (status.predicted && status.scheduleDeviation) ? status.scheduleDeviation : 0;
-        const nextStopId = status.nextStop || null;
-
-        const stops = entry.schedule.stopTimes.map(st => {
-          const ref = stopMap[st.stopId];
-          if (!ref) return null;
-          const offsetSec = (st.arrivalTime ?? st.departureTime ?? 0);
-          const eta = new Date(serviceDayMs + (offsetSec + devSec) * 1000);
-          return { id: st.stopId, name: ref.name, lat: ref.lat, lon: ref.lon, eta, passed: false };
-        }).filter(Boolean);
-
-        let nextIdx = nextStopId ? stops.findIndex(st => st.id === nextStopId) : stops.findIndex(st => st.eta.getTime() >= now.getTime() - 30000);
-        if (nextIdx < 0) nextIdx = stops.length - 1;
-        stops.forEach((st, idx) => { st.passed = idx < nextIdx; });
-
-        const fromIdx = f ? stops.findIndex(st => st.id === f) : -1;
-        const dropIdx = s ? stops.findIndex(st => st.id === s) : -1;
-        const hasBusPos = Boolean(status.position && status.position.lat);
-        const lastEta = stops[stops.length - 1]?.eta;
-        const expired = !hasBusPos && lastEta && (now.getTime() - lastEta.getTime() > 30 * 60000);
-
-        const startIdx = fromIdx >= 0 ? fromIdx : Math.max(0, nextIdx - 1);
-        const endIdx = dropIdx >= 0 ? dropIdx : stops.length - 1;
-        const visibleStops = stops.slice(Math.min(startIdx, endIdx), Math.max(startIdx, endIdx) + 1);
-        const isArrived = dropIdx >= 0 && stops[dropIdx].passed;
-        const remainingStops = dropIdx >= 0 ? (isArrived ? 0 : Math.max(0, dropIdx - nextIdx)) : null;
-        const segTotal = dropIdx >= 0 ? Math.max(1, dropIdx - startIdx) : 1;
-        const progress = dropIdx >= 0 ? Math.max(0.08, Math.min(0.96, (Math.min(nextIdx, dropIdx) - startIdx) / segTotal)) : 0.25;
-
-        const ageSec = status.lastUpdateTime ? Math.max(1, Math.floor((now.getTime() - status.lastUpdateTime) / 1000)) : null;
-        const freshness = ageSec !== null ? (ageSec < 60 ? L(`Live · ${ageSec}s ago`, `实时 · ${ageSec}秒前`) : L(`Live · ${Math.floor(ageSec / 60)}m ago`, `实时 · ${Math.floor(ageSec / 60)}分前`)) : "";
-
-        renderLiveState({
-          expired,
-          headsign: tripRef?.tripHeadsign || h || `Route ${routeLabel}`,
-          agency: routeRef?.agencyId === "40" ? "Sound Transit" : "Puget Sound Transit",
-          routeColor: routeRef?.color ? `#${routeRef.color}` : "#2b5b84",
-          freshness,
-          isArrived,
-          remainingStops,
-          progress,
-          boardingId: f || null,
-          boardingName: fromIdx >= 0 ? stops[fromIdx].name : (fn || null),
-          boardingTime: fromIdx >= 0 ? stops[fromIdx].eta : (btParam ? new Date(btParam * 1000) : null),
-          boardingCoord: fromIdx >= 0 ? [stops[fromIdx].lat, stops[fromIdx].lon] : null,
-          dropoffId: s || null,
-          dropoffName: dropIdx >= 0 ? stops[dropIdx].name : (tn || null),
-          dropoffTime: dropIdx >= 0 ? stops[dropIdx].eta : (etaParam ? new Date(etaParam * 1000) : null),
-          dropoffCoord: dropIdx >= 0 ? [stops[dropIdx].lat, stops[dropIdx].lon] : null,
-          nextStopId: stops[nextIdx]?.id || null,
-          nextStopName: stops[nextIdx]?.name || null,
-          nextStopTime: stops[nextIdx]?.eta || null,
-          busCoord: hasBusPos ? [status.position.lat, status.position.lon] : null,
-          allStops: stops,
-          visibleStops
-        });
-      }
-
-      // Live Data Fetcher: Boston (MBTA V3)
-      async function fetchBostonTrip() {
-        const now = new Date();
-        if (isHardExpired(now)) {
-          renderEnded(fn, btParam ? new Date(btParam * 1000) : null, tn, etaParam ? new Date(etaParam * 1000) : null, []);
-          return;
-        }
-        const rawTrip = t.replace(/^mbta:/, "");
-        const rawFrom = f.replace(/^mbta:/, "");
-        const rawTo = s.replace(/^mbta:/, "");
-        const headers = { "x-api-key": MBTA_KEY };
-
-        const [schedRes, predRes, vehRes] = await Promise.all([
-          fetch(`https://api-v3.mbta.com/schedules?filter[trip]=${encodeURIComponent(rawTrip)}&include=stop&sort=stop_sequence`, { headers }).then(r => r.json()),
-          fetch(`https://api-v3.mbta.com/predictions?filter[trip]=${encodeURIComponent(rawTrip)}&include=stop&sort=stop_sequence`, { headers }).then(r => r.json()),
-          fetch(`https://api-v3.mbta.com/vehicles?filter[trip]=${encodeURIComponent(rawTrip)}`, { headers }).then(r => r.json())
-        ]);
-
-        const stopMap = {};
-        [...(schedRes.included || []), ...(predRes.included || [])].forEach(inc => { if (inc.type === "stop") stopMap[inc.id] = inc; });
-        const predByStop = {};
-        (predRes.data || []).forEach(p => { const sid = p.relationships?.stop?.data?.id; if (sid) predByStop[sid] = p; });
-
-        const rows = (schedRes.data && schedRes.data.length) ? schedRes.data : (predRes.data || []);
-        const stops = rows.map(row => {
-          const sid = row.relationships?.stop?.data?.id;
-          const ref = stopMap[sid];
-          if (!ref || !ref.attributes?.latitude) return null;
-          const pred = predByStop[sid];
-          const timeStr = pred?.attributes?.arrival_time || pred?.attributes?.departure_time || row.attributes?.arrival_time || row.attributes?.departure_time;
-          if (!timeStr) return null;
-          return { id: sid, name: ref.attributes.name, lat: ref.attributes.latitude, lon: ref.attributes.longitude, eta: new Date(timeStr), passed: false };
-        }).filter(Boolean);
-
-        const veh = vehRes.data?.[0];
-        const vehStopId = veh?.relationships?.stop?.data?.id;
-        let nextIdx = vehStopId ? stops.findIndex(st => st.id === vehStopId) : stops.findIndex(st => st.eta.getTime() >= now.getTime() - 30000);
-        if (nextIdx < 0) nextIdx = Math.max(0, stops.length - 1);
-        stops.forEach((st, idx) => { st.passed = idx < nextIdx; });
-
-        const fromIdx = rawFrom ? stops.findIndex(st => st.id === rawFrom) : -1;
-        const dropIdx = rawTo ? stops.findIndex(st => st.id === rawTo) : -1;
-        const lastEta = stops[stops.length - 1]?.eta;
-        const expired = !veh && lastEta && (now.getTime() - lastEta.getTime() > 30 * 60000);
-
-        const startIdx = fromIdx >= 0 ? fromIdx : Math.max(0, nextIdx - 1);
-        const endIdx = dropIdx >= 0 ? dropIdx : stops.length - 1;
-        const visibleStops = stops.slice(Math.min(startIdx, endIdx), Math.max(startIdx, endIdx) + 1);
-        const isArrived = dropIdx >= 0 && stops[dropIdx].passed;
-        const remainingStops = dropIdx >= 0 ? (isArrived ? 0 : Math.max(0, dropIdx - nextIdx)) : null;
-        const segTotal = dropIdx >= 0 ? Math.max(1, dropIdx - startIdx) : 1;
-        const progress = dropIdx >= 0 ? Math.max(0.08, Math.min(0.96, (Math.min(nextIdx, dropIdx) - startIdx) / segTotal)) : 0.25;
-
-        renderLiveState({
-          expired,
-          headsign: h || `MBTA ${routeLabel}`,
-          agency: "MBTA · Greater Boston",
-          freshness: veh ? L("Live · MBTA GPS", "实时 · MBTA GPS") : "",
-          isArrived,
-          remainingStops,
-          progress,
-          boardingId: rawFrom || null,
-          boardingName: fromIdx >= 0 ? stops[fromIdx].name : (fn || null),
-          boardingTime: fromIdx >= 0 ? stops[fromIdx].eta : (btParam ? new Date(btParam * 1000) : null),
-          boardingCoord: fromIdx >= 0 ? [stops[fromIdx].lat, stops[fromIdx].lon] : null,
-          dropoffId: rawTo || null,
-          dropoffName: dropIdx >= 0 ? stops[dropIdx].name : (tn || null),
-          dropoffTime: dropIdx >= 0 ? stops[dropIdx].eta : (etaParam ? new Date(etaParam * 1000) : null),
-          dropoffCoord: dropIdx >= 0 ? [stops[dropIdx].lat, stops[dropIdx].lon] : null,
-          nextStopId: stops[nextIdx]?.id || null,
-          nextStopName: stops[nextIdx]?.name || null,
-          nextStopTime: stops[nextIdx]?.eta || null,
-          busCoord: veh?.attributes?.latitude ? [veh.attributes.latitude, veh.attributes.longitude] : null,
-          allStops: stops,
-          visibleStops
-        });
-      }
-
-      // Interactive Preview when opened directly without query params
-      function renderDemoPreview() {
-        const banner = document.getElementById("demoBanner");
-        banner.style.display = "block";
-        banner.textContent = L(
-          "Preview Mode · Share any live trip from CityStop to generate a real tracking link",
-          "预览模式 · 从 CityStop App 分享任意行程即可生成实时追踪链接"
-        );
-        const now = new Date();
-        const tBoard = new Date(now.getTime() - 12 * 60000);
-        const tNext = new Date(now.getTime() + 4 * 60000);
-        const tDrop = new Date(now.getTime() + 22 * 60000);
-        const demoStops = [
-          { id: "b1", name: "South Everett Fwy Station Bay 3", lat: 47.9058, lon: -122.2441, eta: tBoard, passed: true },
-          { id: "n1", name: "Mountlake Terrace Fwy Station Bay 6", lat: 47.7854, lon: -122.3177, eta: tNext, passed: false },
-          { id: "d1", name: "Stewart St & 9th Ave", lat: 47.6164, lon: -122.3338, eta: tDrop, passed: false }
-        ];
-        renderLiveState({
-          expired: false,
-          headsign: "Seattle 5th Ave",
-          agency: "Sound Transit",
-          routeColor: "#2b5b84",
-          freshness: L("Live · 12s ago", "实时 · 12秒前"),
-          isArrived: false,
-          remainingStops: 1,
-          progress: 0.56,
-          boardingId: "b1",
-          boardingName: demoStops[0].name,
-          boardingTime: tBoard,
-          boardingCoord: [demoStops[0].lat, demoStops[0].lon],
-          dropoffId: "d1",
-          dropoffName: demoStops[2].name,
-          dropoffTime: tDrop,
-          dropoffCoord: [demoStops[2].lat, demoStops[2].lon],
-          nextStopId: "n1",
-          nextStopName: demoStops[1].name,
-          nextStopTime: tNext,
-          busCoord: [47.8260, -122.3010],
-          allStops: demoStops,
-          visibleStops: demoStops
-        });
-      }
-
-      async function refresh() {
-        if (isDemo) {
-          renderDemoPreview();
-          return;
-        }
-        try {
-          if (isMBTA) await fetchBostonTrip();
-          else await fetchSeattleTrip();
-        } catch (err) {
-          console.error(err);
-          renderEnded(fn, btParam ? new Date(btParam * 1000) : null, tn, etaParam ? new Date(etaParam * 1000) : null, []);
-        }
-      }
-
-      refresh();
-      if (!isDemo) {
-        setInterval(refresh, 15000);
-      }
-    })();
-  </script>
 </body>
 </html>
