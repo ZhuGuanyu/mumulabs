@@ -673,11 +673,11 @@
       document.getElementById("agencyChip").textContent = isMBTA ? "MBTA · Boston" : "CityStop · Live";
       document.getElementById("headsignText").textContent = h || (isDemo ? "Seattle 5th Ave" : `Route ${routeLabel}`);
 
-      // Initialize Leaflet Map
+      // Initialize Leaflet Map (OpenStreetMap standard tiles — 100% free, zero API key required)
       const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([47.6205, -122.3321], 12);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
+        attribution: "&copy; OpenStreetMap contributors"
       }).addTo(map);
 
       let mapLayer = L.layerGroup().addTo(map);
