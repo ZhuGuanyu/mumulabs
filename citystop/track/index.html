@@ -9,8 +9,8 @@
   <meta name="description" content="Track your friend's live bus location, next stop, and arrival ETA in real time with CityStop. Live transit vehicle only — no personal GPS shared." />
   <meta property="og:title" content="Live Bus Trip Tracking · CityStop" />
   <meta property="og:description" content="Tap to track this live bus location, next stop, and arrival ETA. Live transit vehicle only — no personal GPS shared." />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
   <style>
     :root {
       color-scheme: dark;
@@ -700,14 +700,68 @@
       document.getElementById("agencyChip").textContent = isMBTA ? "MBTA · Boston" : "CityStop · Live";
       document.getElementById("headsignText").textContent = h || (isDemo ? "Seattle 5th Ave" : `Route ${routeLabel}`);
 
-      // Initialize Leaflet Map (Esri World Street Map — crisp I-5/I-405 highway shields, blue water, parks & streets, 100% keyless)
-      const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([47.6205, -122.3321], 12);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 18,
-        attribution: "&copy; Esri"
-      }).addTo(map);
+      // Initialize MapLibre GL JS + OpenFreeMap Liberty (crisp 3x Retina WebGL vector map — 100% free, zero key, Apple/Google Maps aesthetic)
+      const map = new maplibregl.Map({
+        container: "map",
+        style: "https://tiles.openfreemap.org/styles/liberty",
+        center: [-122.3321, 47.6205],
+        zoom: 11.5,
+        attributionControl: false
+      });
+      map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
-      let mapLayer = L.layerGroup().addTo(map);
+      let mapReady = false;
+      let pendingRouteGeoJSON = null;
+      let activeMarkers = [];
+
+      function applyRouteGeoJSON(geojson) {
+        pendingRouteGeoJSON = geojson;
+        if (!mapReady) return;
+        const src = map.getSource("citystop-route");
+        if (src) {
+          src.setData(geojson);
+        } else {
+          map.addSource("citystop-route", { type: "geojson", data: geojson });
+          map.addLayer({
+            id: "citystop-route-casing",
+            type: "line",
+            source: "citystop-route",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": "#1e3a8a", "line-width": 7.5, "line-opacity": 0.32 }
+          });
+          map.addLayer({
+            id: "citystop-route-line",
+            type: "line",
+            source: "citystop-route",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": "#2563eb", "line-width": 4.2, "line-opacity": 0.96 }
+          });
+        }
+      }
+
+      map.on("load", () => {
+        mapReady = true;
+        if (pendingRouteGeoJSON) {
+          applyRouteGeoJSON(pendingRouteGeoJSON);
+        }
+      });
+
+      function clearMarkers() {
+        for (const m of activeMarkers) m.remove();
+        activeMarkers = [];
+      }
+
+      function makeDotEl(color, size, border) {
+        const el = document.createElement("div");
+        el.style.width = size + "px";
+        el.style.height = size + "px";
+        el.style.borderRadius = "50%";
+        el.style.background = color;
+        el.style.border = border + "px solid #ffffff";
+        el.style.boxShadow = "0 2px 8px rgba(0,0,0,0.45)";
+        return el;
+      }
+
       let didInitialFit = false;
       let hasRenderedLiveOnce = false;
       let isEnded = false;
@@ -993,38 +1047,50 @@
 
         renderTimeline(state.visibleStops, state.boardingId, state.nextStopId, state.dropoffId);
 
-        // Update Map Markers & Real Road-Following Polyline
-        mapLayer.clearLayers();
-        const bounds = [];
-        const lineColor = state.routeColor && state.routeColor !== "#2b5b84" ? state.routeColor : "#38bdf8";
+        // Update MapLibre Vector Route Polyline & Crisp Markers (GeoJSON uses [lon, lat])
+        clearMarkers();
+        const features = [];
         if (cachedRoutePolylines && cachedRoutePolylines.length > 0) {
           for (const seg of cachedRoutePolylines) {
-            // Crisp dark-blue route casing + bright inner transit line (pops cleanly on light street map)
-            L.polyline(seg, { color: "#1e3a8a", weight: 7, opacity: 0.35, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
-            L.polyline(seg, { color: "#2563eb", weight: 4, opacity: 0.95, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
+            features.push({
+              type: "Feature",
+              geometry: { type: "LineString", coordinates: seg.map(pt => [pt[1], pt[0]]) }
+            });
           }
         } else if (state.allStops && state.allStops.length >= 2) {
-          const latlngs = state.allStops.map(st => [st.lat, st.lon]);
-          L.polyline(latlngs, { color: "#2563eb", weight: 4, opacity: 0.85 }).addTo(mapLayer);
+          features.push({
+            type: "Feature",
+            geometry: { type: "LineString", coordinates: state.allStops.map(st => [st.lon, st.lat]) }
+          });
         }
+        applyRouteGeoJSON({ type: "FeatureCollection", features });
+
+        const boundsPts = [];
         if (state.boardingCoord) {
-          L.circleMarker(state.boardingCoord, { radius: 7, color: "#fff", weight: 2, fillColor: "#2bb656", fillOpacity: 1 }).addTo(mapLayer);
-          bounds.push(state.boardingCoord);
+          const lngLat = [state.boardingCoord[1], state.boardingCoord[0]];
+          activeMarkers.push(new maplibregl.Marker({ element: makeDotEl("#2bb656", 15, 2.5) }).setLngLat(lngLat).addTo(map));
+          boundsPts.push(lngLat);
         }
         if (state.dropoffCoord) {
-          L.circleMarker(state.dropoffCoord, { radius: 8, color: "#fff", weight: 2.5, fillColor: "#f97316", fillOpacity: 1 }).addTo(mapLayer);
-          bounds.push(state.dropoffCoord);
+          const lngLat = [state.dropoffCoord[1], state.dropoffCoord[0]];
+          activeMarkers.push(new maplibregl.Marker({ element: makeDotEl("#f97316", 17, 3) }).setLngLat(lngLat).addTo(map));
+          boundsPts.push(lngLat);
         }
         if (state.busCoord) {
-          const busIcon = L.divIcon({ className: "", html: `<div class="bus-marker">🚌</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
-          L.marker(state.busCoord, { icon: busIcon }).addTo(mapLayer);
-          bounds.push(state.busCoord);
+          const lngLat = [state.busCoord[1], state.busCoord[0]];
+          const busEl = document.createElement("div");
+          busEl.className = "bus-marker";
+          busEl.textContent = "🚌";
+          activeMarkers.push(new maplibregl.Marker({ element: busEl }).setLngLat(lngLat).addTo(map));
+          boundsPts.push(lngLat);
         }
-        if (!didInitialFit && bounds.length >= 2) {
-          map.fitBounds(bounds, { padding: [45, 45] });
+        if (!didInitialFit && boundsPts.length >= 2) {
+          const b = new maplibregl.LngLatBounds(boundsPts[0], boundsPts[0]);
+          for (const p of boundsPts) b.extend(p);
+          map.fitBounds(b, { padding: { top: 75, bottom: 45, left: 45, right: 45 }, maxZoom: 14, duration: 0 });
           didInitialFit = true;
-        } else if (!didInitialFit && bounds.length === 1) {
-          map.setView(bounds[0], 14);
+        } else if (!didInitialFit && boundsPts.length === 1) {
+          map.jumpTo({ center: boundsPts[0], zoom: 14 });
           didInitialFit = true;
         }
       }
