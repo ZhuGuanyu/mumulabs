@@ -11,6 +11,7 @@
   <meta property="og:description" content="Tap to track this live bus location, next stop, and arrival ETA. Live transit vehicle only — no personal GPS shared." />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="dc985170-63d4-471a-90fc-49ae0237d171"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -569,7 +570,7 @@
           <div id="routeBadge" class="route-badge">510</div>
           <div id="agencyChip" class="agency-chip">CityStop Live</div>
         </div>
-        <a id="openAppTop" class="open-app-top" href="citystop://">↗ Open in App</a>
+        <a id="openAppTop" class="open-app-top" href="citystop://" data-umami-event="track_open_app_top">↗ Open in App</a>
       </div>
     </div>
 
@@ -628,7 +629,7 @@
           <div id="ctaSub" class="cta-sub">Live Island countdown · Get-off alerts · 100% Free</div>
         </div>
       </div>
-      <a id="ctaBtn" class="cta-btn" href="citystop://">Open App</a>
+      <a id="ctaBtn" class="cta-btn" href="citystop://" data-umami-event="track_open_app_cta">Open App</a>
     </div>
   </div>
 
