@@ -709,6 +709,49 @@
 
       let mapLayer = L.layerGroup().addTo(map);
       let didInitialFit = false;
+      let hasRenderedLiveOnce = false;
+      let isEnded = false;
+      let isFetching = false;
+      let consecutiveErrors = 0;
+      let pollTimer = null;
+      const pageOpenedAt = Date.now();
+      const MAX_AUTO_WATCH_MS = 2 * 3600 * 1000;
+
+      function stopPolling() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function haversineMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = d => d * Math.PI / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function smartPhysicalEta(schedEta, busCoord, targetCoord, remainingStops, now) {
+        if (!schedEta || !busCoord || !targetCoord) return schedEta;
+        const distMeters = haversineMeters(busCoord[0], busCoord[1], targetCoord[0], targetCoord[1]);
+        if (distMeters <= 65) return now;
+        const distMi = distMeters / 1609.344;
+        const highwayMi = Math.max(0, distMi - 1.2);
+        const cityMi = Math.min(distMi, 1.2);
+        const dwellMins = Math.max(0, (remainingStops || 0) - 1) * 0.75;
+        const physMins = (highwayMi / 36.0) * 60.0 + (cityMi / 14.0) * 60.0 + dwellMins;
+        const schedMins = Math.max(0, (schedEta.getTime() - now.getTime()) / 60000);
+        if (distMi <= 1.0) {
+          const capped = Math.max(1, Math.min(Math.max(1, physMins), distMi <= 0.5 ? 3 : 6));
+          return new Date(now.getTime() + capped * 60000);
+        }
+        if (schedMins > physMins * 1.45 + 4) {
+          return new Date(now.getTime() + Math.max(1, physMins) * 60000);
+        }
+        return schedEta;
+      }
 
       function fmtClock(date) {
         if (!date) return "--:--";
@@ -727,6 +770,8 @@
       }
 
       function renderEnded(boardingName, boardingTime, dropoffName, dropoffTime, stopsList) {
+        isEnded = true;
+        stopPolling();
         const pill = document.getElementById("livePill");
         pill.className = "live-pill ended";
         document.getElementById("livePillText").textContent = tr("TRIP ENDED", "行程已结束");
@@ -909,8 +954,9 @@
           renderEnded(fn, btParam ? new Date(btParam * 1000) : null, tn, etaParam ? new Date(etaParam * 1000) : null, []);
           return;
         }
-        const url = `https://api.pugetsound.onebusaway.org/api/where/trip-details/${encodeURIComponent(t)}.json?key=TEST&includeTrip=true&includeSchedule=true&includeStatus=true`;
+        const url = `https://api.pugetsound.onebusaway.org/api/where/trip-details/${encodeURIComponent(t)}.json?key=18408d5f-a235-426c-99fc-6aba4925e14c&includeTrip=true&includeSchedule=true&includeStatus=true`;
         const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`OBA HTTP ${resp.status}`);
         const json = await resp.json();
         const entry = json?.data?.entry;
         if (!entry || !entry.schedule?.stopTimes?.length) throw new Error("No trip details");
@@ -952,7 +998,27 @@
         const progress = dropIdx >= 0 ? Math.max(0.08, Math.min(0.96, (Math.min(nextIdx, dropIdx) - startIdx) / segTotal)) : 0.25;
 
         const ageSec = status.lastUpdateTime ? Math.max(1, Math.floor((now.getTime() - status.lastUpdateTime) / 1000)) : null;
-        const freshness = ageSec !== null ? (ageSec < 60 ? tr(`Live · ${ageSec}s ago`, `实时 · ${ageSec}秒前`) : tr(`Live · ${Math.floor(ageSec / 60)}m ago`, `实时 · ${Math.floor(ageSec / 60)}分前`)) : "";
+        const isStaleGps = ageSec !== null && ageSec > 180;
+        const freshness = ageSec !== null
+          ? (isStaleGps
+              ? tr(`Bus GPS delayed · ${Math.floor(ageSec / 60)}m ago`, `车载定位延迟 · ${Math.floor(ageSec / 60)}分前`)
+              : (ageSec < 60 ? tr(`Live · ${ageSec}s ago`, `实时 · ${ageSec}秒前`) : tr(`Live · ${Math.floor(ageSec / 60)}m ago`, `实时 · ${Math.floor(ageSec / 60)}分前`)))
+          : "";
+
+        const busCoord = hasBusPos ? [status.position.lat, status.position.lon] : null;
+        const rawDropTime = dropIdx >= 0 ? stops[dropIdx].eta : (etaParam ? new Date(etaParam * 1000) : null);
+        const dropCoord = dropIdx >= 0 ? [stops[dropIdx].lat, stops[dropIdx].lon] : null;
+        const correctedDropTime = (!isStaleGps && busCoord && dropCoord && !isArrived)
+          ? smartPhysicalEta(rawDropTime, busCoord, dropCoord, remainingStops, now)
+          : rawDropTime;
+        const rawNextTime = stops[nextIdx]?.eta || null;
+        const nextCoord = stops[nextIdx] ? [stops[nextIdx].lat, stops[nextIdx].lon] : null;
+        const correctedNextTime = (!isStaleGps && busCoord && nextCoord)
+          ? smartPhysicalEta(rawNextTime, busCoord, nextCoord, 1, now)
+          : rawNextTime;
+
+        hasRenderedLiveOnce = true;
+        consecutiveErrors = 0;
 
         renderLiveState({
           expired,
@@ -969,12 +1035,12 @@
           boardingCoord: fromIdx >= 0 ? [stops[fromIdx].lat, stops[fromIdx].lon] : null,
           dropoffId: s || null,
           dropoffName: dropIdx >= 0 ? stops[dropIdx].name : (tn || null),
-          dropoffTime: dropIdx >= 0 ? stops[dropIdx].eta : (etaParam ? new Date(etaParam * 1000) : null),
-          dropoffCoord: dropIdx >= 0 ? [stops[dropIdx].lat, stops[dropIdx].lon] : null,
+          dropoffTime: correctedDropTime,
+          dropoffCoord: dropCoord,
           nextStopId: stops[nextIdx]?.id || null,
           nextStopName: stops[nextIdx]?.name || null,
-          nextStopTime: stops[nextIdx]?.eta || null,
-          busCoord: hasBusPos ? [status.position.lat, status.position.lon] : null,
+          nextStopTime: correctedNextTime,
+          busCoord: busCoord,
           allStops: stops,
           visibleStops
         });
@@ -1106,19 +1172,58 @@
           renderDemoPreview();
           return;
         }
+        if (isEnded || isFetching) return;
+        if (document.hidden) return; // Anti-waste: never poll while tab is in background / screen locked
+        if (Date.now() - pageOpenedAt > MAX_AUTO_WATCH_MS) {
+          stopPolling();
+          document.getElementById("freshnessText").textContent = tr("Auto-refresh paused", "已暂停自动刷新");
+          return;
+        }
+        isFetching = true;
         try {
-          if (isMBTA) await fetchBostonTrip();
-          else await fetchSeattleTrip();
+          if (isMBTA) {
+            await fetchBostonTrip();
+            hasRenderedLiveOnce = true;
+            consecutiveErrors = 0;
+          } else {
+            await fetchSeattleTrip();
+          }
         } catch (err) {
           console.error(err);
-          renderEnded(fn, btParam ? new Date(btParam * 1000) : null, tn, etaParam ? new Date(etaParam * 1000) : null, []);
+          consecutiveErrors += 1;
+          const now = new Date();
+          if (isHardExpired(now)) {
+            renderEnded(fn, btParam ? new Date(btParam * 1000) : null, tn, etaParam ? new Date(etaParam * 1000) : null, []);
+          } else if (hasRenderedLiveOnce) {
+            // Transient network / 429 hiccup: NEVER flip to "Ended"! Keep last live frame intact.
+            document.getElementById("freshnessText").textContent = tr("Reconnecting…", "刷新中…");
+          } else if (consecutiveErrors >= 3) {
+            renderEnded(fn, btParam ? new Date(btParam * 1000) : null, tn, etaParam ? new Date(etaParam * 1000) : null, []);
+          }
+        } finally {
+          isFetching = false;
         }
       }
 
-      refresh();
-      if (!isDemo) {
-        setInterval(refresh, 15000);
+      function startPolling() {
+        stopPolling();
+        if (!isDemo && !isEnded) {
+          pollTimer = setInterval(refresh, 20000);
+        }
       }
+
+      document.addEventListener("visibilitychange", () => {
+        if (isDemo || isEnded) return;
+        if (document.hidden) {
+          stopPolling();
+        } else {
+          refresh();
+          startPolling();
+        }
+      });
+
+      refresh();
+      startPolling();
     })();
   </script>
 </body>
