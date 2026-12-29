@@ -700,12 +700,15 @@
       document.getElementById("agencyChip").textContent = isMBTA ? "MBTA · Boston" : "CityStop · Live";
       document.getElementById("headsignText").textContent = h || (isDemo ? "Seattle 5th Ave" : `Route ${routeLabel}`);
 
-      // Initialize Leaflet Map (Carto Dark Matter 2x Retina — sleek Apple Dark Maps look, 100% free & keyless)
+      // Initialize Leaflet Map (Esri World Dark Gray Base + Reference labels — 100% keyless, verified zero-watermark Apple Dark aesthetic)
       const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([47.6205, -122.3321], 12);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png", {
-        subdomains: "abcd",
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 16,
+        attribution: "&copy; Esri"
+      }).addTo(map);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 16,
+        opacity: 0.88
       }).addTo(map);
 
       let mapLayer = L.layerGroup().addTo(map);
