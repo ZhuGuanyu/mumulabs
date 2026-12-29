@@ -700,15 +700,11 @@
       document.getElementById("agencyChip").textContent = isMBTA ? "MBTA · Boston" : "CityStop · Live";
       document.getElementById("headsignText").textContent = h || (isDemo ? "Seattle 5th Ave" : `Route ${routeLabel}`);
 
-      // Initialize Leaflet Map (Esri World Dark Gray Base + Reference labels — 100% keyless, verified zero-watermark Apple Dark aesthetic)
+      // Initialize Leaflet Map (Esri World Street Map — crisp I-5/I-405 highway shields, blue water, parks & streets, 100% keyless)
       const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([47.6205, -122.3321], 12);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 16,
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 18,
         attribution: "&copy; Esri"
-      }).addTo(map);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 16,
-        opacity: 0.88
       }).addTo(map);
 
       let mapLayer = L.layerGroup().addTo(map);
@@ -1003,13 +999,13 @@
         const lineColor = state.routeColor && state.routeColor !== "#2b5b84" ? state.routeColor : "#38bdf8";
         if (cachedRoutePolylines && cachedRoutePolylines.length > 0) {
           for (const seg of cachedRoutePolylines) {
-            // Soft outer glow + crisp inner road-hugging route line
-            L.polyline(seg, { color: lineColor, weight: 8, opacity: 0.24, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
-            L.polyline(seg, { color: "#60a5fa", weight: 3.5, opacity: 0.92, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
+            // Crisp dark-blue route casing + bright inner transit line (pops cleanly on light street map)
+            L.polyline(seg, { color: "#1e3a8a", weight: 7, opacity: 0.35, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
+            L.polyline(seg, { color: "#2563eb", weight: 4, opacity: 0.95, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
           }
         } else if (state.allStops && state.allStops.length >= 2) {
           const latlngs = state.allStops.map(st => [st.lat, st.lon]);
-          L.polyline(latlngs, { color: "#38bdf8", weight: 4, opacity: 0.78 }).addTo(mapLayer);
+          L.polyline(latlngs, { color: "#2563eb", weight: 4, opacity: 0.85 }).addTo(mapLayer);
         }
         if (state.boardingCoord) {
           L.circleMarker(state.boardingCoord, { radius: 7, color: "#fff", weight: 2, fillColor: "#2bb656", fillOpacity: 1 }).addTo(mapLayer);
@@ -1218,13 +1214,25 @@
       }
 
       // Interactive Preview when opened directly without query params
-      function renderDemoPreview() {
+      async function renderDemoPreview() {
         const banner = document.getElementById("demoBanner");
         banner.style.display = "block";
         banner.textContent = tr(
           "Preview Mode · Share any live trip from CityStop to generate a real tracking link",
           "预览模式 · 从 CityStop App 分享任意行程即可生成实时追踪链接"
         );
+        if (!routeShapeLoaded) {
+          routeShapeLoaded = true;
+          try {
+            const resp = await fetch("https://api.pugetsound.onebusaway.org/api/where/stops-for-route/40_510.json?key=18408d5f-a235-426c-99fc-6aba4925e14c&includePolylines=true");
+            if (resp.ok) {
+              const json = await resp.json();
+              const polys = json?.data?.entry?.polylines || [];
+              const segs = polys.map(p => decodePolyline(p.points)).filter(pts => pts.length >= 2);
+              if (segs.length) cachedRoutePolylines = segs;
+            }
+          } catch (_) {}
+        }
         const now = new Date();
         const tBoard = new Date(now.getTime() - 12 * 60000);
         const tNext = new Date(now.getTime() + 4 * 60000);
