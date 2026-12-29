@@ -700,11 +700,12 @@
       document.getElementById("agencyChip").textContent = isMBTA ? "MBTA · Boston" : "CityStop · Live";
       document.getElementById("headsignText").textContent = h || (isDemo ? "Seattle 5th Ave" : `Route ${routeLabel}`);
 
-      // Initialize Leaflet Map (OpenStreetMap standard tiles — 100% free, zero API key required)
+      // Initialize Leaflet Map (Carto Dark Matter 2x Retina — sleek Apple Dark Maps look, 100% free & keyless)
       const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([47.6205, -122.3321], 12);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png", {
+        subdomains: "abcd",
         maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
+        attribution: "&copy; OpenStreetMap &copy; CARTO"
       }).addTo(map);
 
       let mapLayer = L.layerGroup().addTo(map);
@@ -714,8 +715,83 @@
       let isFetching = false;
       let consecutiveErrors = 0;
       let pollTimer = null;
+      let cachedRoutePolylines = null;
+      let routeShapeLoaded = false;
       const pageOpenedAt = Date.now();
       const MAX_AUTO_WATCH_MS = 2 * 3600 * 1000;
+
+      // Standard Google Encoded Polyline decoder (follows every highway & street curve!)
+      function decodePolyline(encoded) {
+        if (!encoded) return [];
+        const pts = [];
+        let index = 0, lat = 0, lng = 0;
+        while (index < encoded.length) {
+          let b, shift = 0, result = 0;
+          do {
+            b = encoded.charCodeAt(index++) - 63;
+            result |= (b & 0x1f) << shift;
+            shift += 5;
+          } while (b >= 0x20);
+          lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+          shift = 0; result = 0;
+          do {
+            b = encoded.charCodeAt(index++) - 63;
+            result |= (b & 0x1f) << shift;
+            shift += 5;
+          } while (b >= 0x20);
+          lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+          pts.push([lat / 1e5, lng / 1e5]);
+        }
+        return pts;
+      }
+
+      // Fetch real road-following polylines ONCE per session (0 extra polling cost!)
+      async function loadRouteShapesOnce(targetStopIds) {
+        if (routeShapeLoaded || !r) return;
+        routeShapeLoaded = true;
+        try {
+          if (isMBTA) {
+            const rawR = r.replace(/^mbta:/, "");
+            const resp = await fetch(`https://api-v3.mbta.com/shapes?filter[route]=${encodeURIComponent(rawR)}&api_key=6fb34e7978044f71bfe1238bf78adaf0`);
+            if (!resp.ok) return;
+            const json = await resp.json();
+            const segs = (json.data || [])
+              .map(s => decodePolyline(s.attributes?.polyline))
+              .filter(p => p.length >= 2);
+            if (segs.length) cachedRoutePolylines = segs.slice(0, 6);
+          } else {
+            const resp = await fetch(`https://api.pugetsound.onebusaway.org/api/where/stops-for-route/${encodeURIComponent(r)}.json?key=18408d5f-a235-426c-99fc-6aba4925e14c&includePolylines=true`);
+            if (!resp.ok) return;
+            const json = await resp.json();
+            const entry = json?.data?.entry;
+            if (!entry) return;
+            // Prefer the direction stopGroup whose stops match our trip's stops (so we draw ONLY our direction!)
+            let bestPolys = null;
+            const groupings = entry.stopGroupings || [];
+            if (targetStopIds && targetStopIds.size > 0) {
+              let bestOverlap = 0;
+              for (const g of groupings) {
+                for (const sg of (g.stopGroups || [])) {
+                  const sids = sg.stopIds || [];
+                  let overlap = 0;
+                  for (const sid of sids) { if (targetStopIds.has(sid)) overlap++; }
+                  if (overlap > bestOverlap && (sg.polylines || []).length > 0) {
+                    bestOverlap = overlap;
+                    bestPolys = sg.polylines;
+                  }
+                }
+              }
+            }
+            const rawPolys = bestPolys || entry.polylines || [];
+            const segs = rawPolys
+              .map(p => decodePolyline(p.points))
+              .filter(pts => pts.length >= 2);
+            if (segs.length) cachedRoutePolylines = segs;
+          }
+        } catch (e) {
+          console.warn("Route shape fetch skipped:", e);
+        }
+      }
 
       function stopPolling() {
         if (pollTimer) {
@@ -918,12 +994,19 @@
 
         renderTimeline(state.visibleStops, state.boardingId, state.nextStopId, state.dropoffId);
 
-        // Update Map Markers & Polyline
+        // Update Map Markers & Real Road-Following Polyline
         mapLayer.clearLayers();
         const bounds = [];
-        if (state.allStops && state.allStops.length >= 2) {
+        const lineColor = state.routeColor && state.routeColor !== "#2b5b84" ? state.routeColor : "#38bdf8";
+        if (cachedRoutePolylines && cachedRoutePolylines.length > 0) {
+          for (const seg of cachedRoutePolylines) {
+            // Soft outer glow + crisp inner road-hugging route line
+            L.polyline(seg, { color: lineColor, weight: 8, opacity: 0.24, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
+            L.polyline(seg, { color: "#60a5fa", weight: 3.5, opacity: 0.92, lineCap: "round", lineJoin: "round" }).addTo(mapLayer);
+          }
+        } else if (state.allStops && state.allStops.length >= 2) {
           const latlngs = state.allStops.map(st => [st.lat, st.lon]);
-          L.polyline(latlngs, { color: "#38bdf8", weight: 4.5, opacity: 0.78 }).addTo(mapLayer);
+          L.polyline(latlngs, { color: "#38bdf8", weight: 4, opacity: 0.78 }).addTo(mapLayer);
         }
         if (state.boardingCoord) {
           L.circleMarker(state.boardingCoord, { radius: 7, color: "#fff", weight: 2, fillColor: "#2bb656", fillOpacity: 1 }).addTo(mapLayer);
@@ -978,6 +1061,10 @@
           const eta = new Date(serviceDayMs + (offsetSec + devSec) * 1000);
           return { id: st.stopId, name: ref.name, lat: ref.lat, lon: ref.lon, eta, passed: false };
         }).filter(Boolean);
+
+        if (!routeShapeLoaded) {
+          await loadRouteShapesOnce(new Set(stops.map(st => st.id)));
+        }
 
         let nextIdx = nextStopId ? stops.findIndex(st => st.id === nextStopId) : stops.findIndex(st => st.eta.getTime() >= now.getTime() - 30000);
         if (nextIdx < 0) nextIdx = stops.length - 1;
@@ -1058,6 +1145,9 @@
         const rawTo = s.replace(/^mbta:/, "");
         const headers = { "x-api-key": MBTA_KEY };
 
+        if (!routeShapeLoaded) {
+          await loadRouteShapesOnce();
+        }
         const [schedRes, predRes, vehRes] = await Promise.all([
           fetch(`https://api-v3.mbta.com/schedules?filter[trip]=${encodeURIComponent(rawTrip)}&include=stop&sort=stop_sequence`, { headers }).then(r => r.json()),
           fetch(`https://api-v3.mbta.com/predictions?filter[trip]=${encodeURIComponent(rawTrip)}&include=stop&sort=stop_sequence`, { headers }).then(r => r.json()),
