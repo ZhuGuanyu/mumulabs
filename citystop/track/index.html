@@ -863,6 +863,36 @@
         return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       }
 
+      // Snap bus GPS coordinate cleanly onto the nearest route polyline segment
+      // if within maxSnapMeters (absorbs GPS drift & express-lane offset without hiding real detours).
+      function snapToPolylines(coord, polylines, maxSnapMeters = 180) {
+        if (!coord || !polylines || !polylines.length) return coord;
+        const pLat = coord[0], pLon = coord[1];
+        const cosLat = Math.cos(pLat * Math.PI / 180);
+        let bestPt = null;
+        let bestDist = Infinity;
+        for (const seg of polylines) {
+          for (let i = 0; i < seg.length - 1; i++) {
+            const aLat = seg[i][0], aLon = seg[i][1];
+            const bLat = seg[i + 1][0], bLon = seg[i + 1][1];
+            const abX = (bLon - aLon) * cosLat;
+            const abY = bLat - aLat;
+            const apX = (pLon - aLon) * cosLat;
+            const apY = pLat - aLat;
+            const ab2 = abX * abX + abY * abY;
+            const t = ab2 > 0 ? Math.max(0, Math.min(1, (apX * abX + apY * abY) / ab2)) : 0;
+            const qLat = aLat + t * (bLat - aLat);
+            const qLon = aLon + t * (bLon - aLon);
+            const d = haversineMeters(pLat, pLon, qLat, qLon);
+            if (d < bestDist) {
+              bestDist = d;
+              bestPt = [qLat, qLon];
+            }
+          }
+        }
+        return (bestPt && bestDist <= maxSnapMeters) ? bestPt : coord;
+      }
+
       function smartPhysicalEta(schedEta, busCoord, targetCoord, remainingStops, now) {
         if (!schedEta || !busCoord || !targetCoord) return schedEta;
         const distMeters = haversineMeters(busCoord[0], busCoord[1], targetCoord[0], targetCoord[1]);
@@ -1078,7 +1108,10 @@
           boundsPts.push(lngLat);
         }
         if (state.busCoord) {
-          const lngLat = [state.busCoord[1], state.busCoord[0]];
+          const snapped = (cachedRoutePolylines && cachedRoutePolylines.length > 0)
+            ? snapToPolylines(state.busCoord, cachedRoutePolylines, 180)
+            : state.busCoord;
+          const lngLat = [snapped[1], snapped[0]];
           const busEl = document.createElement("div");
           busEl.className = "bus-marker";
           busEl.textContent = "🚌";
@@ -1329,7 +1362,7 @@
           nextStopId: "n1",
           nextStopName: demoStops[1].name,
           nextStopTime: tNext,
-          busCoord: [47.8260, -122.3010],
+          busCoord: snapToPolylines([47.8215, -122.2755], cachedRoutePolylines, 5000),
           allStops: demoStops,
           visibleStops: demoStops
         });
