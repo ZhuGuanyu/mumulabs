@@ -1089,7 +1089,7 @@
             <span class="meta-dot blue"></span>
             <span class="meta-key">${tr("Next stop:", "车辆下一站：")}</span>
             <span class="meta-val">${state.nextStopName}</span>
-            <span class="meta-right">${fmtMins(state.nextStopTime, now)} · ${fmtClock(state.nextStopTime)}</span>
+            <span class="meta-right">${fmtMins(state.nextStopTime, now)} · ${fmtFlightClockHtml(state.rawNextStopTime || state.nextStopTime, state.nextStopTime)}</span>
           </div>`;
         }
         if (state.boardingName) {
@@ -1198,7 +1198,10 @@
 
         const fromIdx = f ? stops.findIndex(st => st.id === f) : -1;
         const dropIdx = s ? stops.findIndex(st => st.id === s) : -1;
-        const hasBusPos = Boolean(status.position && status.position.lat);
+        const rawPos = (status.lastKnownLocation && Math.abs(status.lastKnownLocation.lat) > 0.1)
+          ? status.lastKnownLocation
+          : status.position;
+        const hasBusPos = Boolean(rawPos && rawPos.lat);
         const lastEta = stops[stops.length - 1]?.eta;
         const expired = !hasBusPos && lastEta && (now.getTime() - lastEta.getTime() > 30 * 60000);
 
@@ -1218,7 +1221,7 @@
               : (ageSec < 60 ? tr(`Live · ${ageSec}s ago`, `实时 · ${ageSec}秒前`) : tr(`Live · ${Math.floor(ageSec / 60)}m ago`, `实时 · ${Math.floor(ageSec / 60)}分前`)))
           : "";
 
-        const busCoord = hasBusPos ? [status.position.lat, status.position.lon] : null;
+        const busCoord = hasBusPos ? [rawPos.lat, rawPos.lon] : null;
         const rawDropTime = dropIdx >= 0 ? stops[dropIdx].eta : (etaParam ? new Date(etaParam * 1000) : null);
         const dropCoord = dropIdx >= 0 ? [stops[dropIdx].lat, stops[dropIdx].lon] : null;
         const correctedDropTime = (!isStaleGps && busCoord && dropCoord && !isArrived)
