@@ -1184,8 +1184,9 @@
           const ref = stopMap[st.stopId];
           if (!ref) return null;
           const offsetSec = (st.arrivalTime ?? st.departureTime ?? 0);
-          const eta = new Date(serviceDayMs + (offsetSec + devSec) * 1000);
-          return { id: st.stopId, name: ref.name, lat: ref.lat, lon: ref.lon, eta, passed: false };
+          const schedEta = new Date(serviceDayMs + offsetSec * 1000);
+          const liveEta = new Date(serviceDayMs + (offsetSec + devSec) * 1000);
+          return { id: st.stopId, name: ref.name, lat: ref.lat, lon: ref.lon, schedEta, eta: liveEta, passed: false };
         }).filter(Boolean);
 
         if (!routeShapeLoaded) {
@@ -1194,7 +1195,13 @@
 
         let nextIdx = nextStopId ? stops.findIndex(st => st.id === nextStopId) : stops.findIndex(st => st.eta.getTime() >= now.getTime() - 30000);
         if (nextIdx < 0) nextIdx = stops.length - 1;
-        stops.forEach((st, idx) => { st.passed = idx < nextIdx; });
+        stops.forEach((st, idx) => {
+          st.passed = idx < nextIdx;
+          // Never retroactively shift already-passed stops (e.g. boarding stop) by current downstream scheduleDeviation!
+          if (st.passed) {
+            st.eta = (f && st.id === f && btParam) ? new Date(btParam * 1000) : st.schedEta;
+          }
+        });
 
         const fromIdx = f ? stops.findIndex(st => st.id === f) : -1;
         const dropIdx = s ? stops.findIndex(st => st.id === s) : -1;
@@ -1260,7 +1267,7 @@
           progress,
           boardingId: f || null,
           boardingName: fromIdx >= 0 ? stops[fromIdx].name : (fn || null),
-          boardingTime: fromIdx >= 0 ? stops[fromIdx].eta : (btParam ? new Date(btParam * 1000) : null),
+          boardingTime: btParam ? new Date(btParam * 1000) : (fromIdx >= 0 ? stops[fromIdx].eta : null),
           boardingCoord: fromIdx >= 0 ? [stops[fromIdx].lat, stops[fromIdx].lon] : null,
           dropoffId: s || null,
           dropoffName: dropIdx >= 0 ? stops[dropIdx].name : (tn || null),
