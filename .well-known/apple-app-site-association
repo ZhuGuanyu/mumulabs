@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "7B6BT53J9M.com.mumulabs.citystop"
+        ],
+        "components": [
+          {
+            "/": "/citystop/track/*",
+            "comment": "CityStop live trip sharing links"
+          },
+          {
+            "/": "/citystop/track",
+            "comment": "CityStop live trip sharing links"
+          }
+        ]
+      }
+    ]
+  }
+}
